@@ -1,0 +1,34 @@
+{
+  "name": "northactive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NORTHACTIVE — Business Operations & Data Intelligence OS",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n \"WEB,API,WORKER\" -c \"cyan,green,yellow\" \"npm run dev:web\" \"npm run dev:api\" \"npm run dev:worker\"",
+    "dev:web": "npm --workspace=@northactive/web run dev",
+    "dev:api": "npm --workspace=@northactive/api run dev",
+    "dev:worker": "npm --workspace=@northactive/worker run dev",
+    "build": "npm --workspace=@northactive/web run build",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prisma:validate": "node -r dotenv/config ./node_modules/prisma/build/index.js validate --schema=apps/api/prisma/schema.prisma",
+    "prisma:generate": "node -r dotenv/config ./node_modules/prisma/build/index.js generate --schema=apps/api/prisma/schema.prisma",
+    "test": "npm --workspaces --if-present run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "eslint": "^9.18.0",
+    "eslint-plugin-react": "^7.37.4",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2"
+  }
+}

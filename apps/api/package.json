@@ -1,0 +1,28 @@
+{
+  "name": "@northactive/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "prisma:generate": "node -r dotenv/config ../../node_modules/prisma/build/index.js generate --schema=prisma/schema.prisma",
+    "prisma:validate": "node -r dotenv/config ../../node_modules/prisma/build/index.js validate --schema=prisma/schema.prisma",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@northactive/shared": "*",
+    "@prisma/client": "^6.2.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9",
+    "prisma": "^6.2.1",
+    "supertest": "^7.0.0"
+  }
+}

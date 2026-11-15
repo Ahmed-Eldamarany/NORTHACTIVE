@@ -1,0 +1,16 @@
+// ==============================================================================
+// NORTHACTIVE — Database Foundation Schema
+// PostgreSQL datasource configured via DATABASE_URL
+// ==============================================================================
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Initial foundation schema — No business entities defined in Task 001.
+// Business models will be introduced during subsequent domain module tasks.
