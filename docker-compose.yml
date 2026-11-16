@@ -39,7 +39,7 @@ services:
       - northactive-network
 
   minio:
-    image: minio/minio:RELEASE.2024-01-18T22-51-28Z
+    image: docker.io/pgsty/silo:RELEASE.2026-11-12T00-00-00Z
     container_name: northactive-minio
     restart: unless-stopped
     command: ['server', '/data', '--console-address', ':9001']
