@@ -22,7 +22,7 @@ export class HealthService {
    * Evaluates readiness against dependencies (Database)
    */
   static async getReadiness() {
-    const dbCheck = await checkDatabaseConnection(2000);
+    const dbCheck = await checkDatabaseConnection(5000);
 
     const isReady = dbCheck.ok;
 
