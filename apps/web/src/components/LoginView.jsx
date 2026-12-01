@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -11,8 +11,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  Pause,
-  Play,
   ShieldCheck,
   Sparkles,
   TrendingUp
@@ -48,17 +46,6 @@ const PILLARS = [
   }
 ];
 
-const SKYLINE_TOWERS = [
-  { x: 34, y: 96, w: 24, h: 20, delay: 0.15 },
-  { x: 86, y: 88, w: 28, h: 28, delay: 0.22 },
-  { x: 148, y: 80, w: 30, h: 36, delay: 0.29 },
-  { x: 210, y: 74, w: 32, h: 42, delay: 0.36 },
-  { x: 284, y: 64, w: 34, h: 52, delay: 0.43 },
-  { x: 348, y: 50, w: 38, h: 66, delay: 0.5 },
-  { x: 414, y: 34, w: 40, h: 82, delay: 0.57 },
-  { x: 480, y: 20, w: 40, h: 96, delay: 0.64 }
-];
-
 const DEMO_EMAIL = 'admin@northactive.internal';
 const DEMO_PASS = 'Northactive!2026';
 
@@ -67,17 +54,8 @@ export function LoginView({ onAuthenticated }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [activePillar, setActivePillar] = useState(0);
-  const [autoPlay, setAutoPlay] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (!autoPlay) return;
-    const timer = setInterval(() => {
-      setActivePillar((prev) => (prev + 1) % PILLARS.length);
-    }, 3600);
-    return () => clearInterval(timer);
-  }, [autoPlay]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -129,15 +107,12 @@ export function LoginView({ onAuthenticated }) {
         />
 
         {/* Top Eyebrow */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-[#E2B055] uppercase">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>01 / NORTHACTIVE PLATFORM</span>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-            <span>Core OS Active</span>
-          </div>
+          <span className="h-5 w-px bg-[#E2B055]/45" aria-hidden="true" />
         </div>
 
         {/* Sculpted N Monogram + Wordmark */}
@@ -167,7 +142,7 @@ export function LoginView({ onAuthenticated }) {
           />
         </div>
 
-        {/* Interactive 5 Operational Pillars with Pause/Play control */}
+        {/* Interactive 5 Operational Pillars */}
         <div className="mt-6 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             {PILLARS.map((pillar, idx) => {
@@ -177,15 +152,13 @@ export function LoginView({ onAuthenticated }) {
                 <motion.button
                   key={pillar.label}
                   type="button"
-                  onClick={() => {
-                    setActivePillar(idx);
-                    setAutoPlay(false);
-                  }}
+                  onMouseEnter={() => setActivePillar(idx)}
+                  onClick={() => setActivePillar(idx)}
                   whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.97 }}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                     isSelected
-                      ? 'border-[#E2B055] bg-[#E2B055]/15 text-[#FFF2B8] shadow-[0_0_16px_-4px_rgba(226,176,85,0.45)]'
+                      ? 'border-[#E2B055] bg-[#E2B055]/15 text-[#FFF2B8] shadow-[0_0_18px_-4px_rgba(226,176,85,0.5)]'
                       : 'border-[#E2B055]/20 bg-[#050A14]/75 text-slate-300 hover:border-[#E2B055]/45 hover:text-[#F8F4EA]'
                   }`}
                 >
@@ -194,16 +167,6 @@ export function LoginView({ onAuthenticated }) {
                 </motion.button>
               );
             })}
-
-            <button
-              type="button"
-              onClick={() => setAutoPlay((p) => !p)}
-              aria-label={autoPlay ? 'Pause pillar showcase' : 'Play pillar showcase'}
-              className="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-700/70 bg-[#050A14]/60 px-2 py-1 text-[11px] text-slate-400 transition hover:border-[#E2B055]/40 hover:text-[#FAEAAC]"
-            >
-              {autoPlay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
-              <span>{autoPlay ? 'Pause' : 'Play'}</span>
-            </button>
           </div>
 
           <AnimatePresence mode="wait">
@@ -212,7 +175,7 @@ export function LoginView({ onAuthenticated }) {
               initial={{ opacity: 0, x: 8 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -8 }}
-              transition={{ duration: 0.25 }}
+              transition={{ duration: 0.2 }}
               className="min-h-[22px] text-xs text-[#FAEAAC]/90"
             >
               {currentPillar.detail}
@@ -220,68 +183,179 @@ export function LoginView({ onAuthenticated }) {
           </AnimatePresence>
         </div>
 
-        {/* Animated Rising Architectural Skyline & Golden Growth Arc */}
+        {/* Rich Animated Architectural Skyline & Golden Trajectory */}
         <div className="mt-6">
-          <svg viewBox="0 0 560 132" fill="none" aria-hidden="true" className="w-full">
+          <svg viewBox="0 0 560 148" fill="none" aria-hidden="true" className="w-full">
             <defs>
-              <linearGradient id="naHorizon" x1="0" y1="118" x2="560" y2="118" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#E2B055" stopOpacity="0.04" />
+              <linearGradient id="naHorizonGlow" x1="0" y1="128" x2="560" y2="128" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#E2B055" stopOpacity="0.02" />
                 <stop offset="50%" stopColor="#FFF2B8" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#E2B055" stopOpacity="0.08" />
+                <stop offset="100%" stopColor="#E2B055" stopOpacity="0.05" />
               </linearGradient>
-              <linearGradient id="naArc" x1="35" y1="98" x2="515" y2="16" gradientUnits="userSpaceOnUse">
+              <radialGradient id="naUnderGlow" cx="50%" cy="100%" r="55%">
+                <stop offset="0%" stopColor="#E2B055" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="#E2B055" stopOpacity="0" />
+              </radialGradient>
+              <linearGradient id="naArcPath" x1="28" y1="104" x2="520" y2="14" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#E2B055" stopOpacity="0.2" />
-                <stop offset="65%" stopColor="#FFF2B8" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#E2B055" stopOpacity="0.55" />
+                <stop offset="55%" stopColor="#FFF2B8" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#E2B055" stopOpacity="0.6" />
               </linearGradient>
-              <linearGradient id="naTowerFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#152647" />
-                <stop offset="100%" stopColor="#070E1C" />
+              <linearGradient id="naBldgFill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#16284A" />
+                <stop offset="100%" stopColor="#060D1B" />
               </linearGradient>
             </defs>
 
-            {/* Animated Rising Towers */}
-            {SKYLINE_TOWERS.map((t, i) => (
-              <motion.g
-                key={t.x}
-                initial={{ scaleY: 0, opacity: 0 }}
-                animate={{ scaleY: 1, opacity: 1 }}
-                transition={{ delay: t.delay, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-                style={{ originX: '50%', originY: '116px' }}
-              >
-                <rect
-                  x={t.x}
-                  y={t.y}
-                  width={t.w}
-                  height={t.h}
-                  rx="1.5"
-                  stroke={i >= 6 ? '#FAEAAC' : '#E2B055'}
-                  strokeOpacity={0.55 + i * 0.05}
-                  fill="url(#naTowerFill)"
-                />
-                <rect x={t.x + 7} y={t.y + 8} width="6" height="4" fill="#FFF2B8" fillOpacity="0.65" />
-                {t.h > 40 && (
-                  <rect x={t.x + 18} y={t.y + 18} width="6" height="4" fill="#E2B055" fillOpacity="0.45" />
-                )}
-              </motion.g>
-            ))}
+            {/* Warm ambient horizon reflection */}
+            <ellipse cx="320" cy="128" rx="230" ry="18" fill="url(#naUnderGlow)" />
+
+            {/* 1. Single Retail Shop with Awning */}
+            <motion.g
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ delay: 0.1, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: '128px' }}
+            >
+              <rect x="26" y="106" width="28" height="22" rx="1" stroke="#E2B055" strokeOpacity="0.65" fill="url(#naBldgFill)" />
+              <path d="M24 106L29 99H51L56 106Z" stroke="#FAEAAC" strokeOpacity="0.7" fill="#132341" />
+              <rect x="35" y="114" width="10" height="8" fill="#FFF2B8" fillOpacity="0.5" />
+            </motion.g>
+
+            {/* 2. Clinic / Medical Center with Cross */}
+            <motion.g
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ delay: 0.18, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: '128px' }}
+            >
+              <rect x="76" y="96" width="32" height="32" rx="1" stroke="#E2B055" strokeOpacity="0.7" fill="url(#naBldgFill)" />
+              <rect x="86" y="88" width="12" height="8" stroke="#FAEAAC" strokeOpacity="0.7" fill="#0E1B33" />
+              <path d="M90 92H94M92 90V94" stroke="#FFF2B8" strokeWidth="1.4" />
+              <rect x="83" y="104" width="6" height="5" fill="#FAEAAC" fillOpacity="0.55" />
+              <rect x="95" y="104" width="6" height="5" fill="#E2B055" fillOpacity="0.4" />
+            </motion.g>
+
+            {/* 3. Multi-story Commercial Storefront */}
+            <motion.g
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ delay: 0.26, duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: '128px' }}
+            >
+              <rect x="132" y="86" width="34" height="42" rx="1.5" stroke="#E2B055" strokeOpacity="0.72" fill="url(#naBldgFill)" />
+              <rect x="139" y="94" width="7" height="5" fill="#FFF2B8" fillOpacity="0.6" />
+              <rect x="152" y="94" width="7" height="5" fill="#E2B055" fillOpacity="0.4" />
+              <rect x="139" y="104" width="7" height="5" fill="#E2B055" fillOpacity="0.4" />
+              <rect x="152" y="104" width="7" height="5" fill="#FFF2B8" fillOpacity="0.65" />
+            </motion.g>
+
+            {/* 4. Sawtooth Industrial Factory + Smokestacks */}
+            <motion.g
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ delay: 0.34, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: '128px' }}
+            >
+              <rect x="196" y="70" width="4" height="14" stroke="#E2B055" strokeOpacity="0.65" fill="#0E1B33" />
+              <rect x="206" y="68" width="4" height="16" stroke="#E2B055" strokeOpacity="0.65" fill="#0E1B33" />
+              <path
+                d="M190 128V88L206 78V88L222 78V88L236 80V128Z"
+                stroke="#E2B055"
+                strokeOpacity="0.78"
+                fill="url(#naBldgFill)"
+              />
+              <rect x="198" y="98" width="12" height="6" fill="#FFF2B8" fillOpacity="0.5" />
+              <rect x="216" y="98" width="12" height="6" fill="#E2B055" fillOpacity="0.45" />
+            </motion.g>
+
+            {/* 5. Mid-Rise Corporate Office */}
+            <motion.g
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ delay: 0.42, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: '128px' }}
+            >
+              <rect x="262" y="68" width="36" height="60" rx="1.5" stroke="#E2B055" strokeOpacity="0.8" fill="url(#naBldgFill)" />
+              <rect x="270" y="77" width="7" height="4" fill="#FFF2B8" fillOpacity="0.7" />
+              <rect x="283" y="77" width="7" height="4" fill="#E2B055" fillOpacity="0.45" />
+              <rect x="270" y="88" width="7" height="4" fill="#E2B055" fillOpacity="0.45" />
+              <rect x="283" y="88" width="7" height="4" fill="#FFF2B8" fillOpacity="0.75" />
+              <rect x="270" y="99" width="7" height="4" fill="#FFF2B8" fillOpacity="0.55" />
+            </motion.g>
+
+            {/* 6. Slanted Modern Tower */}
+            <motion.g
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ delay: 0.5, duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: '128px' }}
+            >
+              <path d="M324 128V58L364 46V128Z" stroke="#FAEAAC" strokeOpacity="0.82" fill="url(#naBldgFill)" />
+              <rect x="333" y="68" width="8" height="4" fill="#FFF2B8" fillOpacity="0.75" />
+              <rect x="347" y="64" width="8" height="4" fill="#E2B055" fillOpacity="0.5" />
+              <rect x="333" y="80" width="8" height="4" fill="#E2B055" fillOpacity="0.45" />
+              <rect x="347" y="78" width="8" height="4" fill="#FFF2B8" fillOpacity="0.7" />
+            </motion.g>
+
+            {/* 7. Stepped Enterprise High-Rise */}
+            <motion.g
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ delay: 0.58, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: '128px' }}
+            >
+              <rect x="392" y="40" width="42" height="88" rx="1.5" stroke="#FAEAAC" strokeOpacity="0.88" fill="url(#naBldgFill)" />
+              <rect x="401" y="32" width="24" height="8" stroke="#FAEAAC" strokeOpacity="0.85" fill="#0E1B33" />
+              <rect x="401" y="50" width="9" height="4" fill="#FFF2B8" fillOpacity="0.85" />
+              <rect x="416" y="50" width="9" height="4" fill="#E2B055" fillOpacity="0.55" />
+              <rect x="401" y="62" width="9" height="4" fill="#E2B055" fillOpacity="0.5" />
+              <rect x="416" y="62" width="9" height="4" fill="#FFF2B8" fillOpacity="0.8" />
+              <rect x="401" y="74" width="9" height="4" fill="#FFF2B8" fillOpacity="0.6" />
+            </motion.g>
+
+            {/* 8. Flagship Spire Skyscraper */}
+            <motion.g
+              initial={{ scaleY: 0, opacity: 0 }}
+              animate={{ scaleY: 1, opacity: 1 }}
+              transition={{ delay: 0.66, duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+              style={{ originY: '128px' }}
+            >
+              <line x1="484" y1="6" x2="484" y2="18" stroke="#FFF2B8" strokeWidth="1.6" />
+              <motion.circle
+                cx="484"
+                cy="6"
+                r="2.5"
+                fill="#FFF2B8"
+                animate={{ opacity: [0.4, 1, 0.4], scale: [0.9, 1.25, 0.9] }}
+                transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
+              />
+              <path d="M462 128V30L484 18L506 30V128Z" stroke="#FFF2B8" strokeOpacity="0.95" fill="url(#naBldgFill)" />
+              <rect x="472" y="38" width="9" height="4" fill="#FFF2B8" fillOpacity="0.85" />
+              <rect x="487" y="38" width="9" height="4" fill="#E2B055" fillOpacity="0.6" />
+              <rect x="472" y="50" width="9" height="4" fill="#E2B055" fillOpacity="0.55" />
+              <rect x="487" y="50" width="9" height="4" fill="#FFF2B8" fillOpacity="0.9" />
+              <rect x="472" y="62" width="9" height="4" fill="#FFF2B8" fillOpacity="0.7" />
+              <rect x="487" y="62" width="9" height="4" fill="#E2B055" fillOpacity="0.5" />
+            </motion.g>
 
             {/* Animated Golden Growth Curve */}
             <motion.path
-              d="M32 96 Q 265 74 515 16"
-              stroke="url(#naArc)"
+              d="M28 102 Q 260 76 520 14"
+              stroke="url(#naArcPath)"
               strokeWidth="2.2"
               strokeLinecap="round"
-              initial={{ pathLength: 0, opacity: 0.25 }}
+              initial={{ pathLength: 0, opacity: 0.2 }}
               animate={{ pathLength: 1, opacity: 1 }}
-              transition={{ delay: 0.3, duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ delay: 0.35, duration: 1.25, ease: [0.22, 1, 0.36, 1] }}
             />
 
+            {/* Sequentially Pulsing Milestone Nodes */}
             {[
-              { cx: 155, cy: 81, r: 3, delay: 0.6 },
-              { cx: 295, cy: 61, r: 3.5, delay: 0.8 },
-              { cx: 430, cy: 34, r: 4, delay: 1.0 }
-            ].map((node) => (
+              { cx: 149, cy: 84, r: 3, delay: 0.7 },
+              { cx: 280, cy: 64, r: 3.5, delay: 0.9 },
+              { cx: 413, cy: 38, r: 4, delay: 1.1 }
+            ].map((node, i) => (
               <motion.circle
                 key={node.cx}
                 cx={node.cx}
@@ -289,15 +363,22 @@ export function LoginView({ onAuthenticated }) {
                 r={node.r}
                 fill="#FFF2B8"
                 initial={{ scale: 0, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: node.delay, type: 'spring', stiffness: 260, damping: 16 }}
+                animate={{ scale: [1, 1.3, 1], opacity: [0.75, 1, 0.75] }}
+                transition={{
+                  delay: node.delay,
+                  duration: 2.8,
+                  repeat: Infinity,
+                  repeatDelay: i * 0.4,
+                  ease: 'easeInOut'
+                }}
               />
             ))}
 
-            <line x1="12" y1="116" x2="548" y2="116" stroke="url(#naHorizon)" strokeWidth="1.8" />
+            {/* Glowing Golden Horizon */}
+            <line x1="10" y1="128" x2="550" y2="128" stroke="url(#naHorizonGlow)" strokeWidth="2" />
           </svg>
 
-          <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-medium tracking-[0.26em] text-slate-400 uppercase">
+          <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-medium tracking-[0.26em] text-slate-400 uppercase">
             <TrendingUp className="h-3.5 w-3.5 text-[#E2B055]" aria-hidden="true" />
             <span>
               From a single location to a <span className="text-[#FFF2B8]">whole city</span>.
@@ -321,8 +402,8 @@ export function LoginView({ onAuthenticated }) {
           </div>
           <motion.button
             type="button"
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.96 }}
             onClick={fillDemoCredentials}
             className="shrink-0 rounded-xl border border-[#E2B055]/35 bg-[#E2B055]/10 px-3 py-1.5 text-[11px] font-semibold text-[#FFF2B8] transition hover:bg-[#E2B055]/20"
           >
