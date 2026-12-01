@@ -136,7 +136,7 @@ describe('Data Vault: File Records, MinIO Storage & BullMQ Ingestion', () => {
     assert.ok(bullJob, 'BullMQ job should exist in data-ingestion-queue');
     assert.equal(bullJob.data.fileRecordId, file.id);
     assert.equal(bullJob.data.workspaceId, wsA1.id);
-    await bullJob.remove();
+    await bullJob.remove().catch(() => {});
 
     // Download from MinIO and verify exact content
     const dlRes = await request(app)
