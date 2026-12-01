@@ -108,11 +108,11 @@ export function LoginView({ onAuthenticated }) {
 
         {/* Top Eyebrow */}
         <div className="flex items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-[#E2B055] uppercase">
+          <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-[var(--na-gold)] uppercase">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>01 / NORTHACTIVE PLATFORM</span>
           </div>
-          <span className="h-5 w-px bg-[#E2B055]/45" aria-hidden="true" />
+          <span className="h-5 w-px bg-[var(--na-border)]" aria-hidden="true" />
         </div>
 
         {/* Sculpted N Monogram + Wordmark */}
@@ -124,12 +124,12 @@ export function LoginView({ onAuthenticated }) {
             transition={{ delay: 0.12, duration: 0.45 }}
             className="mt-5 text-3xl font-extrabold tracking-[0.08em] sm:text-5xl"
           >
-            <span className="text-[#F8F4EA]">NORTH</span>
-            <span className="bg-gradient-to-r from-[#FFF2B8] via-[#E4B257] to-[#C0882B] bg-clip-text text-transparent">
+            <span className="text-[var(--na-text)]">NORTH</span>
+            <span className="bg-gradient-to-r from-[#D49B38] via-[#B87D1E] to-[#986210] bg-clip-text text-transparent">
               ACTIVE
             </span>
           </motion.h1>
-          <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-300">
+          <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--na-muted)]">
             A Unified Business Operations &amp; AI Platform for Every Business — turning fragmented
             spreadsheets, documents, and branch data into executive intelligence.
           </p>
@@ -138,7 +138,7 @@ export function LoginView({ onAuthenticated }) {
             animate={{ scaleX: 1 }}
             transition={{ delay: 0.25, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             style={{ originX: 0 }}
-            className="mt-4 h-0.5 w-16 rounded-full bg-gradient-to-r from-[#FFF2B8] to-[#B88024]"
+            className="mt-4 h-0.5 w-16 rounded-full bg-gradient-to-r from-[#E2B055] to-[#9E6A1A]"
           />
         </div>
 
@@ -158,11 +158,11 @@ export function LoginView({ onAuthenticated }) {
                   whileTap={{ scale: 0.97 }}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                     isSelected
-                      ? 'border-[#E2B055] bg-[#E2B055]/15 text-[#FFF2B8] shadow-[0_0_18px_-4px_rgba(226,176,85,0.5)]'
-                      : 'border-[#E2B055]/20 bg-[#050A14]/75 text-slate-300 hover:border-[#E2B055]/45 hover:text-[#F8F4EA]'
+                      ? 'border-[var(--na-gold)] bg-[#E2B055]/15 text-[var(--na-gold-bright)] shadow-[0_0_18px_-4px_rgba(226,176,85,0.45)]'
+                      : 'border-[var(--na-border)] bg-[var(--na-surface-subtle)] text-[var(--na-muted)] hover:border-[var(--na-gold)] hover:text-[var(--na-text)]'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5 text-[#E2B055]" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5 text-[var(--na-gold)]" aria-hidden="true" />
                   <span>{pillar.label}</span>
                 </motion.button>
               );
@@ -176,7 +176,7 @@ export function LoginView({ onAuthenticated }) {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -8 }}
               transition={{ duration: 0.2 }}
-              className="min-h-[22px] text-xs text-[#FAEAAC]/90"
+              className="min-h-[22px] text-xs font-medium text-[var(--na-gold)]"
             >
               {currentPillar.detail}
             </motion.p>
@@ -202,8 +202,8 @@ export function LoginView({ onAuthenticated }) {
                 <stop offset="100%" stopColor="#E2B055" stopOpacity="0.6" />
               </linearGradient>
               <linearGradient id="naBldgFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#16284A" />
-                <stop offset="100%" stopColor="#060D1B" />
+                <stop offset="0%" stopColor="var(--na-bldg-top)" />
+                <stop offset="100%" stopColor="var(--na-bldg-bottom)" />
               </linearGradient>
             </defs>
 
@@ -397,15 +397,15 @@ export function LoginView({ onAuthenticated }) {
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-[#F8F4EA]">Sign in to Workspace</h2>
-            <p className="mt-1 text-sm text-slate-400">Beyond Business. Into Intelligence.</p>
+            <h2 className="text-2xl font-bold tracking-tight text-[var(--na-text)]">Sign in to Workspace</h2>
+            <p className="mt-1 text-sm text-[var(--na-muted)]">Beyond Business. Into Intelligence.</p>
           </div>
           <motion.button
             type="button"
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
             onClick={fillDemoCredentials}
-            className="shrink-0 rounded-xl border border-[#E2B055]/35 bg-[#E2B055]/10 px-3 py-1.5 text-[11px] font-semibold text-[#FFF2B8] transition hover:bg-[#E2B055]/20"
+            className="shrink-0 rounded-xl border border-[var(--na-border)] bg-[#E2B055]/15 px-3 py-1.5 text-[11px] font-semibold text-[var(--na-gold-bright)] transition hover:bg-[#E2B055]/25"
           >
             Fill Demo
           </motion.button>
@@ -418,7 +418,7 @@ export function LoginView({ onAuthenticated }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4 }}
               role="alert"
-              className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-300"
+              className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-500"
             >
               {error}
             </motion.div>
@@ -427,12 +427,12 @@ export function LoginView({ onAuthenticated }) {
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div>
-            <label htmlFor="login-email" className="block text-xs font-semibold tracking-wider text-slate-300 uppercase">
+            <label htmlFor="login-email" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
               Work Email
             </label>
             <div className="relative mt-1.5">
               <Mail
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#E2B055]/80"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--na-gold)]"
                 aria-hidden="true"
               />
               <input
@@ -443,18 +443,18 @@ export function LoginView({ onAuthenticated }) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@company.com"
-                className="w-full rounded-xl border border-slate-700/80 bg-[#040812]/90 py-3 pl-10 pr-3.5 text-sm text-[#F8F4EA] placeholder-slate-500 transition focus:border-[#E2B055]"
+                className="na-input w-full rounded-xl py-3 pl-10 pr-3.5 text-sm placeholder-slate-400"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="login-password" className="block text-xs font-semibold tracking-wider text-slate-300 uppercase">
+            <label htmlFor="login-password" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
               Password
             </label>
             <div className="relative mt-1.5">
               <Lock
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#E2B055]/80"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--na-gold)]"
                 aria-hidden="true"
               />
               <input
@@ -465,13 +465,13 @@ export function LoginView({ onAuthenticated }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full rounded-xl border border-slate-700/80 bg-[#040812]/90 py-3 pl-10 pr-10 text-sm text-[#F8F4EA] placeholder-slate-500 transition focus:border-[#E2B055]"
+                className="na-input w-full rounded-xl py-3 pl-10 pr-10 text-sm placeholder-slate-400"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition hover:text-[#FFF2B8]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--na-muted)] transition hover:text-[var(--na-gold)]"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -499,8 +499,8 @@ export function LoginView({ onAuthenticated }) {
           </motion.button>
         </form>
 
-        <div className="mt-6 flex items-center justify-center gap-2 border-t border-[#E2B055]/10 pt-4 text-xs text-slate-400">
-          <ShieldCheck className="h-4 w-4 text-[#E2B055]" aria-hidden="true" />
+        <div className="mt-6 flex items-center justify-center gap-2 border-t border-[var(--na-border)] pt-4 text-xs text-[var(--na-muted)]">
+          <ShieldCheck className="h-4 w-4 text-[var(--na-gold)]" aria-hidden="true" />
           <span>PostgreSQL RLS • Scrypt Auth • Tenant Isolated</span>
         </div>
       </motion.section>

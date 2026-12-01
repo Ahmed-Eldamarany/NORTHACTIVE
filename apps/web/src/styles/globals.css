@@ -3,41 +3,77 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: dark;
-  --na-bg: #040812;
-  --na-surface: #091121;
-  --na-surface-elevated: #0e182d;
-  --na-ivory: #f8f4ea;
-  --na-gold: #e2b055;
-  --na-gold-bright: #f6d992;
-  --na-border: rgba(226, 176, 85, 0.18);
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Semantic tokens derived from NORTHACTIVE Midnight Obsidian & Warm Ivory identity */
+  --na-bg: light-dark(#FAF7F0, #040812);
+  --na-header-bg: light-dark(rgba(250, 247, 240, 0.88), rgba(6, 12, 26, 0.85));
+  --na-surface: light-dark(#FFFFFF, #091121);
+  --na-surface-subtle: light-dark(#F3EFE4, #040812);
+  --na-surface-elevated: light-dark(#EFE9DA, #0E182D);
+  --na-text: light-dark(#0A1326, #F8F4EA);
+  --na-muted: light-dark(#475569, #94A3B8);
+  --na-gold: light-dark(#A87219, #E2B055);
+  --na-gold-bright: light-dark(#8F5F10, #FFF2B8);
+  --na-border: light-dark(rgba(168, 114, 25, 0.22), rgba(226, 176, 85, 0.2));
+  --na-border-subtle: light-dark(rgba(10, 19, 38, 0.12), rgba(51, 65, 85, 0.7));
+  --na-grid-line: light-dark(rgba(168, 114, 25, 0.06), rgba(226, 176, 85, 0.035));
+  --na-glow-1: light-dark(rgba(226, 176, 85, 0.14), rgba(226, 176, 85, 0.09));
+  --na-glow-2: light-dark(rgba(168, 114, 25, 0.08), rgba(184, 130, 40, 0.07));
+  --na-card-bg: light-dark(
+    linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 244, 234, 0.96) 100%),
+    linear-gradient(165deg, rgba(14, 24, 45, 0.92) 0%, rgba(7, 13, 26, 0.96) 100%)
+  );
+  --na-card-shadow: light-dark(
+    0 20px 45px -16px rgba(10, 19, 38, 0.12), inset 0 1px 0 0 rgba(255, 255, 255, 0.9),
+    0 24px 60px -15px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(246, 217, 146, 0.16)
+  );
+  --na-table-head: light-dark(#F3EFE4, #0B1426);
+  --na-bldg-top: light-dark(#EDE4CF, #16284A);
+  --na-bldg-bottom: light-dark(#FAF7F0, #060D1B);
 }
 
 body {
   margin: 0;
   min-height: 100vh;
   background-color: var(--na-bg);
-  color: var(--na-ivory);
+  color: var(--na-text);
 }
 
-/* Luxury Midnight Obsidian canvas with warm champagne-gold radial depth */
+/* Luxury canvas adapting seamlessly between Warm Ivory (Light) & Midnight Obsidian (Dark) */
 .na-luxury-canvas {
-  background-color: #040812;
+  background-color: var(--na-bg);
+  color: var(--na-text);
   background-image:
-    radial-gradient(ellipse 65% 50% at 18% 20%, rgba(226, 176, 85, 0.09), transparent 70%),
-    radial-gradient(ellipse 55% 45% at 85% 80%, rgba(184, 130, 40, 0.07), transparent 70%),
-    linear-gradient(to right, rgba(226, 176, 85, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(226, 176, 85, 0.035) 1px, transparent 1px);
+    radial-gradient(ellipse 65% 50% at 18% 20%, var(--na-glow-1), transparent 70%),
+    radial-gradient(ellipse 55% 45% at 85% 80%, var(--na-glow-2), transparent 70%),
+    linear-gradient(to right, var(--na-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--na-grid-line) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 64px 64px, 64px 64px;
 }
 
-/* Glassmorphic executive card with subtle specular top edge */
 .na-glass-card {
-  background: linear-gradient(165deg, rgba(14, 24, 45, 0.92) 0%, rgba(7, 13, 26, 0.96) 100%);
-  border: 1px solid rgba(226, 176, 85, 0.2);
-  box-shadow:
-    0 24px 60px -15px rgba(0, 0, 0, 0.75),
-    inset 0 1px 0 0 rgba(246, 217, 146, 0.16);
+  background: var(--na-card-bg);
+  border: 1px solid var(--na-border);
+  box-shadow: var(--na-card-shadow);
+}
+
+.na-input {
+  background-color: var(--na-surface-subtle);
+  color: var(--na-text);
+  border: 1px solid var(--na-border-subtle);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.na-input:focus {
+  border-color: var(--na-gold);
 }
 
 /* Gold primary button with compositor-only hover shimmer */
@@ -47,20 +83,20 @@ body {
   background: linear-gradient(135deg, #f3d285 0%, #dda94b 50%, #c0882b 100%);
   color: #050a14;
   box-shadow:
-    0 10px 25px -8px rgba(226, 176, 85, 0.4),
+    0 10px 25px -8px rgba(192, 136, 43, 0.42),
     inset 0 1px 0 rgba(255, 250, 235, 0.55);
   transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease;
 }
 
 .na-btn-gold:hover:not(:disabled) {
-  filter: brightness(1.06);
+  filter: brightness(1.05);
 }
 
 .na-btn-gold::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.35) 50%, transparent 75%);
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.38) 50%, transparent 75%);
   transform: translateX(-120%);
 }
 
@@ -99,7 +135,7 @@ body {
 }
 
 :where(a:any-link, button, input, select, textarea):focus-visible {
-  outline: 2px solid #e2b055;
+  outline: 2px solid var(--na-gold);
   outline-offset: 2px;
 }
 
@@ -121,7 +157,7 @@ body {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background-color: #0b1426;
+  background-color: var(--na-table-head);
 }
 
 @container (width < 600px) {
@@ -140,15 +176,15 @@ body {
 
   .na-table tr {
     margin-block-end: 0.75rem;
-    border: 1px solid rgba(226, 176, 85, 0.18);
+    border: 1px solid var(--na-border);
     border-radius: 0.5rem;
     padding: 0.5rem 0.75rem;
-    background-color: rgba(10, 18, 34, 0.85);
+    background-color: var(--na-surface);
   }
 
   .na-table td[data-label]::before {
     content: attr(data-label) ": ";
     font-weight: 600;
-    color: #e2b055;
+    color: var(--na-gold);
   }
 }

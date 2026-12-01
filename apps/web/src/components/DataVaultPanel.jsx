@@ -56,10 +56,10 @@ export function DataVaultPanel({ ctx }) {
   return (
     <section aria-labelledby="vault-heading" className="space-y-6">
       <div>
-        <h2 id="vault-heading" className="text-xl font-bold text-[#F8F4EA]">
+        <h2 id="vault-heading" className="text-xl font-bold text-[var(--na-text)]">
           Data Vault &amp; File Ingestion
         </h2>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-[var(--na-muted)]">
           Upload CSV, Excel, JSON, or PDF files securely to MinIO and queue background normalization.
         </p>
       </div>
@@ -69,7 +69,7 @@ export function DataVaultPanel({ ctx }) {
         className="na-glass-card flex flex-wrap items-end gap-4 rounded-2xl p-5"
       >
         <div className="min-w-[220px] flex-1">
-          <label htmlFor="vault-file-input" className="block text-xs font-semibold tracking-wider text-slate-300 uppercase">
+          <label htmlFor="vault-file-input" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
             Select File
           </label>
           <input
@@ -77,19 +77,19 @@ export function DataVaultPanel({ ctx }) {
             type="file"
             accept=".csv,.xlsx,.xls,.pdf,.json,.txt"
             onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="mt-1.5 block w-full text-sm text-slate-300 file:mr-3 file:rounded-xl file:border file:border-[#E2B055]/30 file:bg-[#0E182D] file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-[#FAEAAC] hover:file:bg-[#15223D]"
+            className="mt-1.5 block w-full text-sm text-[var(--na-muted)] file:mr-3 file:rounded-xl file:border file:border-[var(--na-border)] file:bg-[var(--na-surface-elevated)] file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-[var(--na-gold-bright)]"
           />
         </div>
 
         <div>
-          <label htmlFor="vault-domain-select" className="block text-xs font-semibold tracking-wider text-slate-300 uppercase">
+          <label htmlFor="vault-domain-select" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
             Ingestion Domain
           </label>
           <select
             id="vault-domain-select"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
-            className="mt-1.5 min-h-[40px] rounded-xl border border-[#E2B055]/25 bg-[#040812] px-3 py-1.5 text-sm text-[#F8F4EA]"
+            className="na-input mt-1.5 min-h-[40px] rounded-xl px-3 py-1.5 text-sm"
           >
             {DOMAINS.map((d) => (
               <option key={d} value={d}>
@@ -121,12 +121,12 @@ export function DataVaultPanel({ ctx }) {
       </form>
 
       {message && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">
           {message}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-300">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-500">
           {error}
         </div>
       )}
@@ -134,20 +134,20 @@ export function DataVaultPanel({ ctx }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="na-glass-card rounded-2xl p-5">
           <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-[#E2B055]" aria-hidden="true" />
-            <h3 className="text-sm font-semibold text-[#F8F4EA]">Stored Files ({files.length})</h3>
+            <FileText className="h-4 w-4 text-[var(--na-gold)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--na-text)]">Stored Files ({files.length})</h3>
           </div>
           <ul className="mt-3 space-y-2 text-sm">
             {files.length === 0 ? (
-              <li className="text-slate-400">No files uploaded yet.</li>
+              <li className="text-[var(--na-muted)]">No files uploaded yet.</li>
             ) : (
               files.map((f) => (
                 <li
                   key={f.id}
-                  className="flex items-center justify-between rounded-xl border border-[#E2B055]/15 bg-[#040812]/80 px-3.5 py-2.5"
+                  className="flex items-center justify-between rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5"
                 >
-                  <span className="truncate font-medium text-[#F8F4EA]">{f.originalFilename}</span>
-                  <span className="text-xs text-slate-400">
+                  <span className="truncate font-medium text-[var(--na-text)]">{f.originalFilename}</span>
+                  <span className="text-xs text-[var(--na-muted)]">
                     {f.status} • {f.sizeBytes} B
                   </span>
                 </li>
@@ -158,20 +158,20 @@ export function DataVaultPanel({ ctx }) {
 
         <div className="na-glass-card rounded-2xl p-5">
           <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-[#E2B055]" aria-hidden="true" />
-            <h3 className="text-sm font-semibold text-[#F8F4EA]">Import Jobs ({imports.length})</h3>
+            <Clock className="h-4 w-4 text-[var(--na-gold)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--na-text)]">Import Jobs ({imports.length})</h3>
           </div>
           <ul className="mt-3 space-y-2 text-sm">
             {imports.length === 0 ? (
-              <li className="text-slate-400">No import jobs queued yet.</li>
+              <li className="text-[var(--na-muted)]">No import jobs queued yet.</li>
             ) : (
               imports.map((job) => (
                 <li
                   key={job.id}
-                  className="flex items-center justify-between rounded-xl border border-[#E2B055]/15 bg-[#040812]/80 px-3.5 py-2.5"
+                  className="flex items-center justify-between rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5"
                 >
-                  <span className="font-medium text-[#F8F4EA]">{job.domain}</span>
-                  <span className="text-xs font-semibold text-[#FAEAAC]">
+                  <span className="font-medium text-[var(--na-text)]">{job.domain}</span>
+                  <span className="text-xs font-semibold text-[var(--na-gold)]">
                     {job.status} ({job.successfulRows}/{job.totalRows} rows)
                   </span>
                 </li>

@@ -44,12 +44,12 @@ export function AiAssistantPanel({ ctx }) {
     <section aria-labelledby="ai-heading" className="space-y-5">
       <div>
         <div className="flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-[#E2B055]" aria-hidden="true" />
-          <h2 id="ai-heading" className="text-xl font-bold text-[#F8F4EA]">
+          <Sparkles className="h-5 w-5 text-[var(--na-gold)]" aria-hidden="true" />
+          <h2 id="ai-heading" className="text-xl font-bold text-[var(--na-text)]">
             NORTHACTIVE AI Assistant
           </h2>
         </div>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-[var(--na-muted)]">
           Ask questions in Arabic or English — grounded strictly in your workspace&apos;s RLS-protected data.
         </p>
       </div>
@@ -61,7 +61,7 @@ export function AiAssistantPanel({ ctx }) {
             type="button"
             onClick={() => askQuestion(q)}
             disabled={loading}
-            className="min-h-[34px] rounded-full border border-[#E2B055]/25 bg-[#0A1222] px-3.5 py-1 text-xs font-medium text-slate-200 transition hover:border-[#E2B055] hover:text-[#FAEAAC]"
+            className="min-h-[34px] rounded-full border border-[var(--na-border)] bg-[var(--na-surface)] px-3.5 py-1 text-xs font-medium text-[var(--na-text)] transition hover:border-[var(--na-gold)]"
           >
             {q}
           </button>
@@ -69,14 +69,14 @@ export function AiAssistantPanel({ ctx }) {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-300">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-500">
           {error}
         </div>
       )}
 
       <div className="na-glass-card min-h-[260px] space-y-3 rounded-2xl p-5">
         {messages.length === 0 ? (
-          <p className="text-sm text-slate-400">Ask a question below to analyze your workspace metrics.</p>
+          <p className="text-sm text-[var(--na-muted)]">Ask a question below to analyze your workspace metrics.</p>
         ) : (
           messages.map((msg, idx) => (
             <motion.div
@@ -86,11 +86,11 @@ export function AiAssistantPanel({ ctx }) {
               transition={{ duration: 0.25 }}
               className={`rounded-xl p-3.5 text-sm ${
                 msg.role === 'user'
-                  ? 'ml-auto max-w-xl border border-[#E2B055]/35 bg-[#E2B055]/15 text-[#F8F4EA]'
-                  : 'mr-auto max-w-2xl border border-[#E2B055]/15 bg-[#040812]/90 text-slate-200'
+                  ? 'ml-auto max-w-xl border border-[var(--na-gold)]/40 bg-[#E2B055]/15 text-[var(--na-text)]'
+                  : 'mr-auto max-w-2xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] text-[var(--na-text)]'
               }`}
             >
-              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#E2B055] uppercase">
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--na-gold)] uppercase">
                 {msg.role === 'user' ? (
                   <>
                     <User className="h-3.5 w-3.5" aria-hidden="true" />
@@ -105,12 +105,12 @@ export function AiAssistantPanel({ ctx }) {
               </div>
               <p dir="auto">{msg.text}</p>
               {msg.citations?.length > 0 && (
-                <div className="mt-2.5 flex flex-wrap gap-2 text-xs text-slate-400">
-                  <span className="rounded bg-[#E2B055]/15 px-2 py-0.5 font-medium text-[#FAEAAC]">
+                <div className="mt-2.5 flex flex-wrap gap-2 text-xs text-[var(--na-muted)]">
+                  <span className="rounded bg-[#E2B055]/15 px-2 py-0.5 font-medium text-[var(--na-gold)]">
                     {msg.mode}
                   </span>
                   {msg.citations.map((c, i) => (
-                    <span key={i} className="rounded bg-[#0E182D] px-2 py-0.5">
+                    <span key={i} className="rounded bg-[var(--na-surface-elevated)] px-2 py-0.5">
                       {c}
                     </span>
                   ))}
@@ -138,7 +138,7 @@ export function AiAssistantPanel({ ctx }) {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="اسأل عن المبيعات أو الفروع أو أداء العمل..."
-          className="flex-1 rounded-xl border border-[#E2B055]/25 bg-[#040812] px-4 py-2.5 text-sm text-[#F8F4EA] placeholder-slate-500 focus:border-[#E2B055]"
+          className="na-input flex-1 rounded-xl px-4 py-2.5 text-sm placeholder-slate-400"
         />
         <motion.button
           type="submit"

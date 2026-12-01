@@ -2,15 +2,24 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var saved = localStorage.getItem('color-scheme');
+        if (saved === 'light' || saved === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+      } catch (e) {}
+    </script>
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230284c7'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'><rect x='1.5' y='1.5' width='41' height='41' rx='11' fill='%23070E1C' stroke='%23E4B257'/><path d='M11 33.5V12.5L15.8 9.5V31L11 33.5Z' fill='%23E4B257'/><path d='M28.2 34.5V13L33 10.5V31.5L28.2 34.5Z' fill='%23E4B257'/><path d='M11 12.5L15.8 9.5L33 31.5L28.2 34.5L11 12.5Z' fill='%23E4B257'/></svg>"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>NORTHACTIVE — Business Operations & Data Intelligence OS</title>
   </head>
-  <body class="min-h-screen bg-[#050A14] text-[#F8F4EA] antialiased font-sans">
+  <body class="min-h-screen antialiased font-sans">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
