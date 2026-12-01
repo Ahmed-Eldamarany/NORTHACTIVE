@@ -8,6 +8,8 @@ import {
 } from '../config/database.js';
 import { getObjectBuffer } from '../config/storage.js';
 import { parseCsv, validateDomainRow } from './csv-parser.js';
+import { parseExcel } from './excel-parser.js';
+import { parsePdf } from './pdf-parser.js';
 
 function sha256Hex(input) {
   return crypto.createHash('sha256').update(input).digest('hex');
@@ -60,6 +62,45 @@ async function insertNormalizedRecord(client, { workspaceId, jobId, fileRecordId
   );
 }
 
+async function persistParsedRows(client, { workspaceId, jobId, fileRecordId, domain, rows }) {
+  let successfulRows = 0;
+  let failedRows = 0;
+
+  for (const row of rows) {
+    const rowData = row.data || {};
+    const check = validateDomainRow(domain, rowData);
+    if (check.valid) {
+      successfulRows++;
+      await insertNormalizedRecord(client, {
+        workspaceId,
+        jobId,
+        fileRecordId,
+        domain,
+        rowIndex: row.rowNumber,
+        rowData
+      });
+    } else {
+      failedRows++;
+      await client.query(
+        `INSERT INTO "public"."import_job_row_errors"
+          (id, import_job_id, row_index, column_name, error_code, raw_value, error_message, workspace_id)
+         VALUES
+          (gen_random_uuid(), $1::uuid, $2::integer, $3::varchar, 'ROW_VALIDATION_ERROR', $4::text, $5::text, $6::uuid)`,
+        [
+          jobId,
+          row.rowNumber,
+          check.field,
+          JSON.stringify(rowData).slice(0, 1000),
+          check.error,
+          workspaceId
+        ]
+      );
+    }
+  }
+
+  return { totalRows: rows.length, successfulRows, failedRows };
+}
+
 /**
  * Processes a Data Vault file ingestion job using PostgreSQL's
  * claim_worker_job / effective_worker_workspace_id() / complete_worker_job
@@ -110,77 +151,46 @@ export async function processIngestionJob(job) {
       if (ext === '.csv' || ext === '.txt') {
         const parsed = parseCsv(buffer.toString('utf8'));
         headers = parsed.headers;
-        totalRows = parsed.rows.length;
-
-        for (const row of parsed.rows) {
-          const check = validateDomainRow(domain, row.data);
-          if (check.valid) {
-            successfulRows++;
-            await insertNormalizedRecord(client, {
-              workspaceId,
-              jobId,
-              fileRecordId,
-              domain,
-              rowIndex: row.rowNumber,
-              rowData: row.data
-            });
-          } else {
-            failedRows++;
-            await client.query(
-              `INSERT INTO "public"."import_job_row_errors"
-                (id, import_job_id, row_index, column_name, error_code, raw_value, error_message, workspace_id)
-               VALUES
-                (gen_random_uuid(), $1::uuid, $2::integer, $3::varchar, 'ROW_VALIDATION_ERROR', $4::text, $5::text, $6::uuid)`,
-              [
-                jobId,
-                row.rowNumber,
-                check.field,
-                JSON.stringify(row.data).slice(0, 1000),
-                check.error,
-                workspaceId
-              ]
-            );
-          }
-        }
+        ({ totalRows, successfulRows, failedRows } = await persistParsedRows(client, {
+          workspaceId,
+          jobId,
+          fileRecordId,
+          domain,
+          rows: parsed.rows
+        }));
+      } else if (ext === '.xlsx' || ext === '.xls') {
+        const parsed = parseExcel(buffer);
+        headers = parsed.headers;
+        ({ totalRows, successfulRows, failedRows } = await persistParsedRows(client, {
+          workspaceId,
+          jobId,
+          fileRecordId,
+          domain,
+          rows: parsed.rows
+        }));
+      } else if (ext === '.pdf') {
+        const parsed = await parsePdf(buffer);
+        headers = parsed.headers;
+        ({ totalRows, successfulRows, failedRows } = await persistParsedRows(client, {
+          workspaceId,
+          jobId,
+          fileRecordId,
+          domain,
+          rows: parsed.rows
+        }));
       } else if (ext === '.json') {
         const parsed = JSON.parse(buffer.toString('utf8'));
         const items = Array.isArray(parsed) ? parsed : [parsed];
-        totalRows = items.length;
-        for (let i = 0; i < items.length; i++) {
-          const itemData = items[i] || {};
-          const check = validateDomainRow(domain, itemData);
-          if (check.valid) {
-            successfulRows++;
-            await insertNormalizedRecord(client, {
-              workspaceId,
-              jobId,
-              fileRecordId,
-              domain,
-              rowIndex: i + 1,
-              rowData: itemData
-            });
-          } else {
-            failedRows++;
-            await client.query(
-              `INSERT INTO "public"."import_job_row_errors"
-                (id, import_job_id, row_index, column_name, error_code, raw_value, error_message, workspace_id)
-               VALUES
-                (gen_random_uuid(), $1::uuid, $2::integer, $3::varchar, 'ROW_VALIDATION_ERROR', $4::text, $5::text, $6::uuid)`,
-              [
-                jobId,
-                i + 1,
-                check.field,
-                JSON.stringify(items[i]).slice(0, 1000),
-                check.error,
-                workspaceId
-              ]
-            );
-          }
-        }
+        const rows = items.map((item, i) => ({ rowNumber: i + 1, data: item || {} }));
+        ({ totalRows, successfulRows, failedRows } = await persistParsedRows(client, {
+          workspaceId,
+          jobId,
+          fileRecordId,
+          domain,
+          rows
+        }));
       } else {
-        // Binary/document formats (.xlsx, .xls, .pdf) stored & verified
-        totalRows = 1;
-        successfulRows = 1;
+        throw new Error(`Unsupported ingestion file extension: ${ext || '(none)'}`);
       }
 
       const processedRows = successfulRows + failedRows;
