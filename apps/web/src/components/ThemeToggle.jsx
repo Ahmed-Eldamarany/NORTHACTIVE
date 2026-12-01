@@ -22,7 +22,8 @@ function syncMeta(schemeOrAuto) {
   }
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ lang = 'en' }) {
+  const isAr = lang === 'ar';
   const [renderedScheme, setRenderedScheme] = useState(() => getEffectiveScheme());
 
   useEffect(() => {
@@ -65,12 +66,12 @@ export function ThemeToggle() {
       {isDark ? (
         <>
           <Sun className="h-3.5 w-3.5 text-[var(--na-gold)]" aria-hidden="true" />
-          <span>Light</span>
+          <span>{isAr ? 'نهاري' : 'Light'}</span>
         </>
       ) : (
         <>
           <Moon className="h-3.5 w-3.5 text-[var(--na-gold)]" aria-hidden="true" />
-          <span>Dark</span>
+          <span>{isAr ? 'ليلي' : 'Dark'}</span>
         </>
       )}
     </button>

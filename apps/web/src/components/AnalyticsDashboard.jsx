@@ -341,20 +341,20 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
               {isAr ? `السجلات المحللة (${filteredRecords.length})` : `Normalized Ingested Records (${filteredRecords.length})`}
             </span>
             <div className="relative w-full max-w-xs">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--na-muted)]" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--na-muted)]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={isAr ? 'بحث بالتصنيف أو التاريخ...' : 'Search category or date...'}
                 aria-label="Search records"
-                className="na-input w-full rounded-xl py-1.5 pl-8 pr-3 text-xs"
+                className="na-input w-full rounded-xl py-1.5 ps-8 pe-3 text-xs"
               />
             </div>
           </div>
 
           <div tabIndex={0} role="region" aria-labelledby="records-table-caption" className="table-wrapper">
-            <table className="na-table text-left text-sm">
+            <table className="na-table text-start text-sm">
               <thead>
                 <tr className="border-b border-[var(--na-border)] text-xs uppercase text-[var(--na-muted)]">
                   <th scope="col" className="px-3 py-2.5">{isAr ? 'التاريخ' : 'Date'}</th>

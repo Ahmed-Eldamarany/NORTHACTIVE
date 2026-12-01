@@ -20,36 +20,47 @@ import { BrandLogo } from './BrandLogo.jsx';
 
 const PILLARS = [
   {
-    label: 'Connect',
+    labelEn: 'Connect',
+    labelAr: 'ربط',
     icon: Link2,
-    detail: 'Link existing ERPs, POS, and branch spreadsheets seamlessly.'
+    detailEn: 'Link existing ERPs, POS, and branch spreadsheets seamlessly.',
+    detailAr: 'اربط أنظمة الحسابات ونقاط البيع وملفات الفروع بسهولة.'
   },
   {
-    label: 'Collect',
+    labelEn: 'Collect',
+    labelAr: 'تجميع',
     icon: Database,
-    detail: 'Ingest Excel, CSV, PDF, and invoices into an isolated Data Vault.'
+    detailEn: 'Ingest Excel, CSV, PDF, and invoices into an isolated Data Vault.',
+    detailAr: 'اجمع ملفات Excel وCSV وPDF والفواتير داخل خزنة بيانات معزولة.'
   },
   {
-    label: 'Understand',
+    labelEn: 'Understand',
+    labelAr: 'فهم',
     icon: BarChart3,
-    detail: 'Normalize raw files into real-time KPIs and executive charts.'
+    detailEn: 'Normalize raw files into real-time KPIs and executive charts.',
+    detailAr: 'حوّل الملفات الخام إلى مؤشرات أداء ورسوم بيانية لحظية.'
   },
   {
-    label: 'Operate',
+    labelEn: 'Operate',
+    labelAr: 'تشغيل',
     icon: Building2,
-    detail: 'Manage branches, inventory, sales, and teams in one OS.'
+    detailEn: 'Manage branches, inventory, sales, and teams in one OS.',
+    detailAr: 'أدر الفروع والمخزون والمبيعات وفرق العمل في نظام تشغيل واحد.'
   },
   {
-    label: 'Decide',
+    labelEn: 'Decide',
+    labelAr: 'قرار',
     icon: Sparkles,
-    detail: 'Ask NORTHACTIVE AI in Arabic or English for instant answers.'
+    detailEn: 'Ask NORTHACTIVE AI in Arabic or English for instant answers.',
+    detailAr: 'اسأل مساعد NORTHACTIVE الذكي بالعربية أو الإنجليزية لقرارات أسرع.'
   }
 ];
 
 const DEMO_EMAIL = 'admin@northactive.internal';
 const DEMO_PASS = 'Northactive!2026';
 
-export function LoginView({ onAuthenticated }) {
+export function LoginView({ onAuthenticated, lang = 'en' }) {
+  const isAr = lang === 'ar';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -120,7 +131,7 @@ export function LoginView({ onAuthenticated }) {
         <div className="flex items-center justify-between gap-3">
           <div className="inline-flex items-center gap-2 text-[11px] font-semibold tracking-[0.22em] text-[var(--na-gold)] uppercase">
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>01 / NORTHACTIVE PLATFORM</span>
+            <span>{isAr ? '01 / منصة NORTHACTIVE' : '01 / NORTHACTIVE PLATFORM'}</span>
           </div>
           <span className="h-5 w-px bg-[var(--na-border)]" aria-hidden="true" />
         </div>
@@ -129,10 +140,11 @@ export function LoginView({ onAuthenticated }) {
         <div className="mt-7">
           <BrandLogo size={54} showWordmark={false} animated />
           <motion.h1
+            dir="ltr"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.12, duration: 0.45 }}
-            className="mt-5 text-3xl font-extrabold tracking-[0.08em] sm:text-5xl"
+            className="mt-5 w-fit text-3xl font-extrabold tracking-[0.08em] sm:text-5xl"
           >
             <span className="text-[var(--na-text)]">NORTH</span>
             <span className="bg-gradient-to-r from-[#D49B38] via-[#B87D1E] to-[#986210] bg-clip-text text-transparent">
@@ -140,14 +152,15 @@ export function LoginView({ onAuthenticated }) {
             </span>
           </motion.h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-[var(--na-muted)]">
-            A Unified Business Operations &amp; AI Platform for Every Business — turning fragmented
-            spreadsheets, documents, and branch data into executive intelligence.
+            {isAr
+              ? 'منصة موحدة لإدارة العمليات وذكاء البيانات لكل شركة — تحوّل ملفات الجداول والتقارير وبيانات الفروع المبعثرة إلى قرارات تنفيذية واضحة.'
+              : 'A Unified Business Operations & AI Platform for Every Business — turning fragmented spreadsheets, documents, and branch data into executive intelligence.'}
           </p>
           <motion.div
             initial={{ scaleX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{ delay: 0.25, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            style={{ originX: 0 }}
+            style={{ originX: isAr ? 1 : 0 }}
             className="mt-4 h-0.5 w-16 rounded-full bg-gradient-to-r from-[#E2B055] to-[#9E6A1A]"
           />
         </div>
@@ -162,9 +175,10 @@ export function LoginView({ onAuthenticated }) {
             {PILLARS.map((pillar, idx) => {
               const Icon = pillar.icon;
               const isSelected = idx === activePillar;
+              const label = isAr ? pillar.labelAr : pillar.labelEn;
               return (
                 <button
-                  key={pillar.label}
+                  key={pillar.labelEn}
                   type="button"
                   onMouseEnter={() => setActivePillar(idx)}
                   onFocus={() => {
@@ -193,7 +207,7 @@ export function LoginView({ onAuthenticated }) {
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="relative z-10">{pillar.label}</span>
+                  <span className="relative z-10">{label}</span>
                 </button>
               );
             })}
@@ -201,14 +215,14 @@ export function LoginView({ onAuthenticated }) {
 
           <AnimatePresence mode="wait">
             <motion.p
-              key={currentPillar.label}
+              key={`${currentPillar.labelEn}-${lang}`}
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               className="min-h-[22px] text-xs font-medium text-[var(--na-gold)]"
             >
-              {currentPillar.detail}
+              {isAr ? currentPillar.detailAr : currentPillar.detailEn}
             </motion.p>
           </AnimatePresence>
         </div>
@@ -408,11 +422,17 @@ export function LoginView({ onAuthenticated }) {
             <line x1="10" y1="128" x2="550" y2="128" stroke="url(#naHorizonGlow)" strokeWidth="2" />
           </svg>
 
-          <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-medium tracking-[0.26em] text-[var(--na-muted)] uppercase">
+          <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-medium tracking-[0.18em] text-[var(--na-muted)] uppercase">
             <TrendingUp className="h-3.5 w-3.5 text-[var(--na-gold)]" aria-hidden="true" />
-            <span>
-              From a single location to a <span className="font-semibold text-[var(--na-gold-bright)]">whole city</span>.
-            </span>
+            {isAr ? (
+              <span>
+                من موقع واحد إلى <span className="font-semibold text-[var(--na-gold-bright)]">مدينة متكاملة</span>.
+              </span>
+            ) : (
+              <span>
+                From a single location to a <span className="font-semibold text-[var(--na-gold-bright)]">whole city</span>.
+              </span>
+            )}
           </div>
         </div>
       </motion.section>
@@ -427,8 +447,12 @@ export function LoginView({ onAuthenticated }) {
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-[var(--na-text)]">Sign in to Workspace</h2>
-            <p className="mt-1 text-sm text-[var(--na-muted)]">Beyond Business. Into Intelligence.</p>
+            <h2 className="text-2xl font-bold tracking-tight text-[var(--na-text)]">
+              {isAr ? 'تسجيل الدخول لمساحة العمل' : 'Sign in to Workspace'}
+            </h2>
+            <p className="mt-1 text-sm text-[var(--na-muted)]">
+              {isAr ? 'ما وراء إدارة الأعمال.. نحو الذكاء التنفيذي.' : 'Beyond Business. Into Intelligence.'}
+            </p>
           </div>
           <motion.button
             type="button"
@@ -437,7 +461,7 @@ export function LoginView({ onAuthenticated }) {
             onClick={fillDemoCredentials}
             className="shrink-0 rounded-xl border border-[var(--na-border)] bg-[#E2B055]/15 px-3 py-1.5 text-[11px] font-semibold text-[var(--na-gold-bright)] transition hover:bg-[#E2B055]/25"
           >
-            Fill Demo
+            {isAr ? 'تعبئة تجريبية' : 'Fill Demo'}
           </motion.button>
         </div>
 
@@ -458,50 +482,52 @@ export function LoginView({ onAuthenticated }) {
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div>
             <label htmlFor="login-email" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
-              Work Email
+              {isAr ? 'البريد الإلكتروني للعمل' : 'Work Email'}
             </label>
             <div className="relative mt-1.5">
               <Mail
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--na-gold)]"
+                className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--na-gold)]"
                 aria-hidden="true"
               />
               <input
                 id="login-email"
                 type="email"
+                dir="ltr"
                 autoComplete="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@company.com"
-                className="na-input w-full rounded-xl py-3 pl-10 pr-3.5 text-sm placeholder-slate-400"
+                className="na-input w-full rounded-xl py-3 ps-10 pe-3.5 text-start text-sm placeholder-slate-400"
               />
             </div>
           </div>
 
           <div>
             <label htmlFor="login-password" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
-              Password
+              {isAr ? 'كلمة المرور' : 'Password'}
             </label>
             <div className="relative mt-1.5">
               <Lock
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--na-gold)]"
+                className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--na-gold)]"
                 aria-hidden="true"
               />
               <input
                 id="login-password"
                 type={showPassword ? 'text' : 'password'}
+                dir="ltr"
                 autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="na-input w-full rounded-xl py-3 pl-10 pr-10 text-sm placeholder-slate-400"
+                className="na-input w-full rounded-xl py-3 ps-10 pe-10 text-start text-sm placeholder-slate-400"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--na-muted)] transition hover:text-[var(--na-gold)]"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--na-muted)] transition hover:text-[var(--na-gold)]"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -518,12 +544,12 @@ export function LoginView({ onAuthenticated }) {
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Authenticating...</span>
+                <span>{isAr ? 'جاري التحقق...' : 'Authenticating...'}</span>
               </>
             ) : (
               <>
-                <span>Enter Workspace</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                <span>{isAr ? 'دخول مساحة العمل' : 'Enter Workspace'}</span>
+                <ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
               </>
             )}
           </motion.button>
@@ -531,7 +557,7 @@ export function LoginView({ onAuthenticated }) {
 
         <div className="mt-6 flex items-center justify-center gap-2 border-t border-[var(--na-border)] pt-4 text-xs text-[var(--na-muted)]">
           <ShieldCheck className="h-4 w-4 text-[var(--na-gold)]" aria-hidden="true" />
-          <span>PostgreSQL RLS • Scrypt Auth • Tenant Isolated</span>
+          <span>{isAr ? 'عزل بيانات PostgreSQL RLS • مصادقة Scrypt' : 'PostgreSQL RLS • Scrypt Auth • Tenant Isolated'}</span>
         </div>
       </motion.section>
     </div>

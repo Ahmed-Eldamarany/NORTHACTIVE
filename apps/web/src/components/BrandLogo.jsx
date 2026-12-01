@@ -61,7 +61,7 @@ export function BrandLogo({ size = 40, showWordmark = true, subtitle = null, ani
 
       {showWordmark && (
         <div className="leading-tight">
-          <div className="text-base font-bold tracking-[0.18em] uppercase">
+          <div dir="ltr" className="text-base font-bold tracking-[0.18em] uppercase">
             <span className="text-[var(--na-text)]">NORTH</span>
             <span className="bg-gradient-to-r from-[#D49B38] via-[#B87D1E] to-[#986210] bg-clip-text text-transparent">
               ACTIVE

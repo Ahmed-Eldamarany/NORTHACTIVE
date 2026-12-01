@@ -75,7 +75,10 @@ export default function App() {
           style={{ backgroundColor: 'var(--na-header-bg)' }}
         >
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
-            <BrandLogo size={38} subtitle="Data Intelligence OS" />
+            <BrandLogo
+              size={38}
+              subtitle={isAr ? 'نظام التشغيل وذكاء البيانات' : 'Data Intelligence OS'}
+            />
 
             <div className="flex flex-wrap items-center gap-3">
               {session && (
@@ -120,7 +123,7 @@ export default function App() {
                 <span>{isAr ? 'EN' : 'عربي'}</span>
               </button>
 
-              <ThemeToggle />
+              <ThemeToggle lang={lang} />
 
               {session && (
                 <button
@@ -163,12 +166,16 @@ export default function App() {
 
         <main id="main-content" className="mx-auto flex w-full max-w-6xl flex-1 items-center px-6 py-8">
           {!session ? (
-            <LoginView onAuthenticated={handleAuthenticated} />
+            <LoginView onAuthenticated={handleAuthenticated} lang={lang} />
           ) : !tenantCtx ? (
             <div className="na-glass-card mx-auto w-full max-w-lg rounded-2xl p-8 text-center text-sm text-[var(--na-muted)]">
-              <h1 className="text-lg font-semibold text-[var(--na-text)]">No Workspaces Available</h1>
+              <h1 className="text-lg font-semibold text-[var(--na-text)]">
+                {isAr ? 'لا توجد مساحات عمل متاحة' : 'No Workspaces Available'}
+              </h1>
               <p className="mt-1">
-                Your account is not assigned to any workspace in this organization yet.
+                {isAr
+                  ? 'حسابك غير مرتبط بأي مساحة عمل في هذه المنظمة بعد.'
+                  : 'Your account is not assigned to any workspace in this organization yet.'}
               </p>
             </div>
           ) : (
@@ -183,7 +190,7 @@ export default function App() {
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 >
                   {activeTab === 'analytics' && <AnalyticsDashboard ctx={tenantCtx} lang={lang} />}
-                  {activeTab === 'vault' && <DataVaultPanel ctx={tenantCtx} />}
+                  {activeTab === 'vault' && <DataVaultPanel ctx={tenantCtx} lang={lang} />}
                   {activeTab === 'operations' && (
                     <OperationsPanel
                       ctx={tenantCtx}
@@ -191,7 +198,7 @@ export default function App() {
                       onWorkspaceCreated={handleWorkspaceCreated}
                     />
                   )}
-                  {activeTab === 'ai' && <AiAssistantPanel ctx={tenantCtx} />}
+                  {activeTab === 'ai' && <AiAssistantPanel ctx={tenantCtx} lang={lang} />}
                 </motion.div>
               </AnimatePresence>
             </div>
@@ -199,7 +206,9 @@ export default function App() {
         </main>
 
         <footer className="border-t border-[var(--na-border)] bg-[var(--na-bg)] px-6 py-4 text-center text-xs tracking-[0.18em] text-[var(--na-muted)] uppercase">
-          NORTHACTIVE • Beyond Business. Into Intelligence.
+          {isAr
+            ? 'NORTHACTIVE • ما وراء إدارة الأعمال.. نحو الذكاء التنفيذي'
+            : 'NORTHACTIVE • Beyond Business. Into Intelligence.'}
         </footer>
       </div>
     </MotionConfig>

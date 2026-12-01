@@ -5,7 +5,8 @@ import { api } from '../lib/api.js';
 
 const DOMAINS = ['SALES', 'INVENTORY', 'PRODUCTS', 'CUSTOMERS', 'SUPPLIERS'];
 
-export function DataVaultPanel({ ctx }) {
+export function DataVaultPanel({ ctx, lang = 'en' }) {
+  const isAr = lang === 'ar';
   const [file, setFile] = useState(null);
   const [domain, setDomain] = useState('SALES');
   const [files, setFiles] = useState([]);
@@ -57,10 +58,12 @@ export function DataVaultPanel({ ctx }) {
     <section aria-labelledby="vault-heading" className="space-y-6">
       <div>
         <h2 id="vault-heading" className="text-xl font-bold text-[var(--na-text)]">
-          Data Vault &amp; File Ingestion
+          {isAr ? 'خزنة البيانات واستيراد الملفات' : 'Data Vault & File Ingestion'}
         </h2>
         <p className="text-sm text-[var(--na-muted)]">
-          Upload CSV, Excel, JSON, or PDF files securely to MinIO and queue background normalization.
+          {isAr
+            ? 'ارفع ملفات CSV وExcel وJSON وPDF بأمان إلى MinIO وابدأ التحليل تلقائياً.'
+            : 'Upload CSV, Excel, JSON, or PDF files securely to MinIO and queue background normalization.'}
         </p>
       </div>
 
@@ -70,20 +73,20 @@ export function DataVaultPanel({ ctx }) {
       >
         <div className="min-w-[220px] flex-1">
           <label htmlFor="vault-file-input" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
-            Select File
+            {isAr ? 'اختر ملفاً' : 'Select File'}
           </label>
           <input
             id="vault-file-input"
             type="file"
             accept=".csv,.xlsx,.xls,.pdf,.json,.txt"
             onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="mt-1.5 block w-full text-sm text-[var(--na-muted)] file:mr-3 file:rounded-xl file:border file:border-[var(--na-border)] file:bg-[var(--na-surface-elevated)] file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-[var(--na-gold-bright)]"
+            className="mt-1.5 block w-full text-sm text-[var(--na-muted)] file:me-3 file:rounded-xl file:border file:border-[var(--na-border)] file:bg-[var(--na-surface-elevated)] file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-[var(--na-gold-bright)]"
           />
         </div>
 
         <div>
           <label htmlFor="vault-domain-select" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
-            Ingestion Domain
+            {isAr ? 'القسم المستهدف' : 'Ingestion Domain'}
           </label>
           <select
             id="vault-domain-select"
@@ -109,12 +112,12 @@ export function DataVaultPanel({ ctx }) {
           {uploading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Uploading...</span>
+              <span>{isAr ? 'جاري الرفع...' : 'Uploading...'}</span>
             </>
           ) : (
             <>
               <UploadCloud className="h-4 w-4" aria-hidden="true" />
-              <span>Upload &amp; Ingest</span>
+              <span>{isAr ? 'رفع ومعالجة' : 'Upload & Ingest'}</span>
             </>
           )}
         </motion.button>

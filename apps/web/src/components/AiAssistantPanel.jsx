@@ -9,7 +9,8 @@ const SUGGESTED_QUESTIONS = [
   'What is the daily trend?'
 ];
 
-export function AiAssistantPanel({ ctx }) {
+export function AiAssistantPanel({ ctx, lang = 'en' }) {
+  const isAr = lang === 'ar';
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -46,11 +47,13 @@ export function AiAssistantPanel({ ctx }) {
         <div className="flex items-center gap-2">
           <Sparkles className="h-5 w-5 text-[var(--na-gold)]" aria-hidden="true" />
           <h2 id="ai-heading" className="text-xl font-bold text-[var(--na-text)]">
-            NORTHACTIVE AI Assistant
+            {isAr ? 'مساعد NORTHACTIVE الذكي' : 'NORTHACTIVE AI Assistant'}
           </h2>
         </div>
         <p className="mt-1 text-sm text-[var(--na-muted)]">
-          Ask questions in Arabic or English — grounded strictly in your workspace&apos;s RLS-protected data.
+          {isAr
+            ? 'اسأل بالعربية أو الإنجليزية — إجابات مبنية حصرياً على بيانات مساحة عملك المعزولة.'
+            : "Ask questions in Arabic or English — grounded strictly in your workspace's RLS-protected data."}
         </p>
       </div>
 
