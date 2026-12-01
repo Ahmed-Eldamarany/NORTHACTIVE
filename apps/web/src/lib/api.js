@@ -1,0 +1,71 @@
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5050/api/v1';
+
+async function request(path, { method = 'GET', token, orgId, workspaceId, body, isFormData = false } = {}) {
+  const headers = {};
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  if (orgId) headers['X-Organization-Id'] = orgId;
+  if (workspaceId) headers['X-Workspace-Id'] = workspaceId;
+  if (!isFormData && body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    method,
+    headers,
+    body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined
+  });
+
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = payload?.error?.message || `Request failed (${res.status})`;
+    const err = new Error(message);
+    err.status = res.status;
+    err.code = payload?.error?.code;
+    throw err;
+  }
+
+  return payload.data;
+}
+
+export const api = {
+  login: (email, password) =>
+    request('/auth/login', { method: 'POST', body: { email, password } }),
+  me: (token) => request('/auth/me', { token }),
+  logout: (token) => request('/auth/logout', { method: 'POST', token }),
+
+  listWorkspaces: (token, orgId) =>
+    request('/workspaces', { token, orgId }),
+
+  listFiles: (ctx) =>
+    request('/data-vault/files', ctx),
+  listImports: (ctx) =>
+    request('/data-vault/imports', ctx),
+  uploadFile: (ctx, file, domain) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (domain) form.append('domain', domain);
+    return request('/data-vault/files', {
+      ...ctx,
+      method: 'POST',
+      body: form,
+      isFormData: true
+    });
+  },
+
+  getAnalyticsSummary: (ctx, domain) =>
+    request(`/analytics/summary${domain ? `?domain=${encodeURIComponent(domain)}` : ''}`, ctx),
+  getAnalyticsRecords: (ctx, { domain, limit = 25, offset = 0 } = {}) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (domain) params.set('domain', domain);
+    return request(`/analytics/records?${params.toString()}`, ctx);
+  },
+  getAnalyticsTimeseries: (ctx, domain) =>
+    request(`/analytics/timeseries${domain ? `?domain=${encodeURIComponent(domain)}` : ''}`, ctx),
+
+  queryAi: (ctx, { question, domain }) =>
+    request('/ai/query', {
+      ...ctx,
+      method: 'POST',
+      body: { question, ...(domain ? { domain } : {}) }
+    })
+};

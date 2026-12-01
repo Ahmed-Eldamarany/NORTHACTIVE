@@ -1,106 +1,143 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
+import { AiAssistantPanel } from './components/AiAssistantPanel.jsx';
+import { AnalyticsDashboard } from './components/AnalyticsDashboard.jsx';
+import { DataVaultPanel } from './components/DataVaultPanel.jsx';
+import { LoginView } from './components/LoginView.jsx';
+import { api } from './lib/api.js';
+
+const TABS = [
+  { id: 'analytics', label: 'Analytics' },
+  { id: 'vault', label: 'Data Vault' },
+  { id: 'ai', label: 'AI Assistant' }
+];
 
 export default function App() {
-  const [apiStatus, setApiStatus] = useState('checking');
-  const [latency, setLatency] = useState(null);
+  const [session, setSession] = useState(null);
+  const [workspaceId, setWorkspaceId] = useState('');
+  const [activeTab, setActiveTab] = useState('analytics');
 
-  useEffect(() => {
-    const checkApi = async () => {
-      const startTime = performance.now();
-      try {
-        const res = await fetch('http://localhost:5050/health/live');
-        if (res.ok) {
-          setLatency(Math.round(performance.now() - startTime));
-          setApiStatus('online');
-        } else {
-          setApiStatus('offline');
-        }
-      } catch {
-        setApiStatus('offline');
-      }
+  function handleAuthenticated({ token, user, orgId, workspaces }) {
+    setSession({ token, user, orgId, workspaces });
+    setWorkspaceId(workspaces?.[0]?.id || '');
+    setActiveTab('analytics');
+  }
+
+  async function handleLogout() {
+    if (session?.token) {
+      await api.logout(session.token).catch(() => {});
+    }
+    setSession(null);
+    setWorkspaceId('');
+  }
+
+  const tenantCtx = useMemo(() => {
+    if (!session || !workspaceId) return null;
+    return {
+      token: session.token,
+      orgId: session.orgId,
+      workspaceId
     };
-
-    checkApi();
-  }, []);
+  }, [session, workspaceId]);
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
-      {/* Top Header */}
-      <header className="border-b border-slate-800 bg-slate-900/60 px-6 py-4 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div className="flex items-center space-x-3">
+      <a href="#main-content" className="skip-link visually-hidden rounded bg-sky-600 px-3 py-2 text-sm text-white">
+        Skip to main content
+      </a>
+
+      <header className="border-b border-slate-800 bg-slate-900/70 px-6 py-3.5 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-600 font-bold text-white shadow-lg shadow-sky-900/30">
               NA
             </div>
             <div>
               <span className="font-semibold tracking-tight text-white">NORTHACTIVE</span>
               <span className="ml-2 rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-xs text-slate-400">
-                v0.1.0 Foundation
+                Data Intelligence OS
               </span>
             </div>
           </div>
-          <div className="flex items-center space-x-2 text-xs">
-            <span
-              className={`inline-block h-2 w-2 rounded-full ${
-                apiStatus === 'online'
-                  ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
-                  : apiStatus === 'offline'
-                    ? 'bg-rose-400 shadow-[0_0_8px_#f87171]'
-                    : 'bg-amber-400'
-              }`}
-            />
-            <span className="text-slate-400">
-              API{' '}
-              {apiStatus === 'online'
-                ? `Online (${latency}ms)`
-                : apiStatus === 'offline'
-                  ? 'Standby / Offline'
-                  : 'Probing...'}
-            </span>
-          </div>
+
+          {session && (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <label htmlFor="workspace-switcher" className="text-xs font-medium text-slate-400">
+                  Workspace
+                </label>
+                <select
+                  id="workspace-switcher"
+                  value={workspaceId}
+                  onChange={(e) => setWorkspaceId(e.target.value)}
+                  className="min-h-[34px] rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-sm text-white"
+                >
+                  {(session.workspaces || []).map((ws) => (
+                    <option key={ws.id} value={ws.id}>
+                      {ws.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <span className="text-xs text-slate-400">{session.user?.email}</span>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="min-h-[34px] rounded-lg border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700"
+              >
+                Sign out
+              </button>
+            </div>
+          )}
         </div>
+
+        {session && (
+          <nav aria-label="Primary" className="mx-auto mt-3 flex max-w-6xl gap-2">
+            {TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`min-h-[36px] rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${
+                    active
+                      ? 'bg-sky-600 text-white'
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
       </header>
 
-      {/* Main Content Area */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 py-12">
-        <div className="max-w-2xl">
-          <div className="inline-flex items-center space-x-2 rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-400">
-            <span>Development Foundation Active</span>
+      <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+        {!session ? (
+          <LoginView onAuthenticated={handleAuthenticated} />
+        ) : !tenantCtx ? (
+          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-center text-sm text-slate-300">
+            <h1 className="text-lg font-semibold text-white">No Workspaces Available</h1>
+            <p className="mt-1 text-slate-400">
+              Your account is not assigned to any workspace in this organization yet.
+            </p>
           </div>
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-            Business Operations & Data Intelligence OS
-          </h1>
-          <p className="mt-3 text-base text-slate-400">
-            Initial monolithic architecture initialized. Frontend environment listening on port 2020. Core backend API
-            ready on port 5050.
-          </p>
-
-          {/* Foundation Services Grid */}
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Frontend</div>
-              <div className="mt-1 text-base font-medium text-white">React + Vite</div>
-              <div className="mt-2 text-xs text-slate-500">Port 2020 • Tailwind CSS</div>
-            </div>
-
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Backend</div>
-              <div className="mt-1 text-base font-medium text-white">Express.js REST</div>
-              <div className="mt-2 text-xs text-slate-500">Port 5050 • /api/v1</div>
-            </div>
-
-            <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">Data & Queue</div>
-              <div className="mt-1 text-base font-medium text-white">Postgres + Redis</div>
-              <div className="mt-2 text-xs text-slate-500">Prisma ORM • BullMQ</div>
-            </div>
+        ) : (
+          <div className="space-y-6">
+            <h1 className="visually-hidden">NORTHACTIVE Workspace Console</h1>
+            {activeTab === 'analytics' && <AnalyticsDashboard ctx={tenantCtx} />}
+            {activeTab === 'vault' && <DataVaultPanel ctx={tenantCtx} />}
+            {activeTab === 'ai' && <AiAssistantPanel ctx={tenantCtx} />}
           </div>
-        </div>
+        )}
       </main>
 
-      {/* Footer */}
       <footer className="border-t border-slate-900 bg-slate-950 px-6 py-4 text-center text-xs text-slate-600">
-        NORTHACTIVE Foundation • Task 001 Development Build
+        NORTHACTIVE • Beyond Business. Into Intelligence.
       </footer>
     </div>
   );

@@ -12,3 +12,70 @@ body {
   background-color: #020617;
   color: #f8fafc;
 }
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+:where(a:any-link, button, input, select, textarea):focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Responsive Data Table with sticky headers & container-query card fallback */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(460px, 70vh);
+  container-type: inline-size;
+}
+
+.na-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.na-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background-color: #0f172a;
+}
+
+@container (width < 600px) {
+  .na-table,
+  .na-table thead,
+  .na-table tbody,
+  .na-table tr,
+  .na-table th,
+  .na-table td {
+    display: block;
+  }
+
+  .na-table thead {
+    display: none;
+  }
+
+  .na-table tr {
+    margin-block-end: 0.75rem;
+    border: 1px solid #1e293b;
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background-color: rgba(15, 23, 42, 0.7);
+  }
+
+  .na-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    font-weight: 600;
+    color: #94a3b8;
+  }
+}
