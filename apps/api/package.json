@@ -9,15 +9,23 @@
     "dev": "nodemon src/server.js",
     "prisma:generate": "node -r dotenv/config ../../node_modules/prisma/build/index.js generate --schema=prisma/schema.prisma",
     "prisma:validate": "node -r dotenv/config ../../node_modules/prisma/build/index.js validate --schema=prisma/schema.prisma",
+    "prisma:seed": "node -r dotenv/config prisma/seed.js",
     "test": "node --test"
   },
+  "prisma": {
+    "seed": "node -r dotenv/config prisma/seed.js"
+  },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1181.0",
     "@northactive/shared": "*",
     "@prisma/client": "^6.2.1",
+    "bullmq": "^5.81.5",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "helmet": "^8.0.0",
+    "ioredis": "^5.11.1",
+    "multer": "^2.5.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {

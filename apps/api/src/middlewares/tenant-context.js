@@ -70,3 +70,13 @@ export async function requireTenantContext(req, _res, next) {
     next(err);
   }
 }
+
+/**
+ * Ensures the request has a pinned workspace (X-Workspace-Id) in tenantContext.
+ */
+export function requirePinnedWorkspace(req, _res, next) {
+  if (!req.tenantContext?.workspaceId) {
+    return next(new BadRequestError('X-Workspace-Id header is required for this resource'));
+  }
+  return next();
+}

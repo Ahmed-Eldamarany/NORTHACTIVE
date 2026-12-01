@@ -1,0 +1,280 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { AppError, BadRequestError, HTTP_STATUS, NotFoundError } from '@northactive/shared';
+import { runInTenantContext } from '../../config/database.js';
+import { env } from '../../config/env.js';
+import { enqueueIngestionJob } from '../../config/queues.js';
+import { deleteObject, getObject, putObject } from '../../config/storage.js';
+
+const ALLOWED_EXTENSIONS = new Set(['.csv', '.xlsx', '.xls', '.pdf', '.json', '.txt']);
+
+function serializeFileRecord(record) {
+  if (!record) return null;
+  return {
+    ...record,
+    sizeBytes: Number(record.sizeBytes)
+  };
+}
+
+function sanitizeFilename(filename) {
+  const base = path.basename(filename || 'upload.bin');
+  return base.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 180) || 'upload.bin';
+}
+
+function validateUploadFile(file) {
+  if (!file || !file.buffer) {
+    throw new BadRequestError('File upload is required under field "file"');
+  }
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (!ALLOWED_EXTENSIONS.has(ext)) {
+    throw new BadRequestError(
+      `Unsupported file extension "${ext || 'none'}". Allowed: ${Array.from(ALLOWED_EXTENSIONS).join(', ')}`
+    );
+  }
+}
+
+export class DataVaultService {
+  /**
+   * Uploads a file to MinIO and records its metadata in file_records under RLS.
+   * Optionally queues an import job if `domain` is provided.
+   */
+  static async uploadFile(ctx, file, { domain = null, metadata = {} } = {}) {
+    validateUploadFile(file);
+
+    const fileId = crypto.randomUUID();
+    const safeName = sanitizeFilename(file.originalname);
+    const storageKey = `workspaces/${ctx.workspaceId}/files/${fileId}/${safeName}`;
+    const bucket = env.S3_BUCKET;
+    const checksumSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
+
+    await putObject({
+      bucket,
+      key: storageKey,
+      body: file.buffer,
+      contentType: file.mimetype || 'application/octet-stream',
+      metadata: {
+        workspaceId: ctx.workspaceId,
+        fileId,
+        checksumSha256
+      }
+    });
+
+    try {
+      const result = await runInTenantContext(ctx, async (tx) => {
+        const createdFile = await tx.fileRecord.create({
+          data: {
+            id: fileId,
+            workspaceId: ctx.workspaceId,
+            originalFilename: file.originalname.slice(0, 255),
+            storageKey,
+            bucket,
+            mimeType: (file.mimetype || 'application/octet-stream').slice(0, 100),
+            sizeBytes: BigInt(file.size ?? file.buffer.length),
+            checksumSha256,
+            status: 'STORED',
+            metadata
+          }
+        });
+
+        let importJob = null;
+        let rawJobSecret = null;
+
+        if (domain) {
+          rawJobSecret = crypto.randomBytes(32).toString('hex');
+          const jobSecretHash = crypto.createHash('sha256').update(rawJobSecret).digest('hex');
+
+          const rows = await tx.$queryRaw`
+            INSERT INTO "public"."import_jobs" (
+              "id",
+              "workspace_id",
+              "file_record_id",
+              "domain",
+              "status",
+              "job_secret_hash",
+              "job_secret_expires_at",
+              "updated_at"
+            )
+            VALUES (
+              gen_random_uuid(),
+              ${ctx.workspaceId}::uuid,
+              ${fileId}::uuid,
+              ${domain}::"import_domain",
+              'QUEUED'::"import_status",
+              ${jobSecretHash},
+              CURRENT_TIMESTAMP + interval '24 hours',
+              CURRENT_TIMESTAMP
+            )
+            RETURNING
+              "id",
+              "workspace_id" AS "workspaceId",
+              "file_record_id" AS "fileRecordId",
+              "domain"::text AS "domain",
+              "status"::text AS "status",
+              "created_at" AS "createdAt"
+          `;
+          importJob = rows[0];
+        }
+
+        return { file: serializeFileRecord(createdFile), importJob, rawJobSecret };
+      });
+
+      if (result.importJob && result.rawJobSecret) {
+        await enqueueIngestionJob({
+          jobId: result.importJob.id,
+          workspaceId: ctx.workspaceId,
+          fileRecordId: result.file.id,
+          domain: result.importJob.domain,
+          jobSecret: result.rawJobSecret
+        });
+      }
+
+      return {
+        file: result.file,
+        ...(result.importJob ? { importJob: result.importJob } : {})
+      };
+    } catch (err) {
+      // Compensate MinIO upload if database persistence failed
+      await deleteObject({ bucket, key: storageKey }).catch(() => {});
+      if (err?.code === '42501' || err?.meta?.code === '42501') {
+        throw new AppError('Insufficient permissions for this workspace', HTTP_STATUS.FORBIDDEN, 'FORBIDDEN');
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * Lists non-deleted files in the pinned workspace (enforced by RLS).
+   */
+  static async listFiles(ctx) {
+    const records = await runInTenantContext(ctx, (tx) =>
+      tx.fileRecord.findMany({
+        where: { deletedAt: null },
+        orderBy: { createdAt: 'desc' }
+      })
+    );
+    return records.map(serializeFileRecord);
+  }
+
+  /**
+   * Fetches file metadata by ID in the pinned workspace.
+   */
+  static async getFileById(ctx, fileId) {
+    const record = await runInTenantContext(ctx, (tx) =>
+      tx.fileRecord.findFirst({
+        where: { id: fileId, deletedAt: null }
+      })
+    );
+    if (!record) {
+      throw new NotFoundError('File not found');
+    }
+    return serializeFileRecord(record);
+  }
+
+  /**
+   * Streams a stored file from MinIO after verifying RLS access in PostgreSQL.
+   */
+  static async downloadFile(ctx, fileId) {
+    const record = await this.getFileById(ctx, fileId);
+    const s3Response = await getObject({
+      bucket: record.bucket,
+      key: record.storageKey
+    });
+    return { record, stream: s3Response.Body };
+  }
+
+  /**
+   * Soft-deletes a file record and removes its object from MinIO.
+   */
+  static async deleteFile(ctx, fileId) {
+    const record = await this.getFileById(ctx, fileId);
+
+    await runInTenantContext(ctx, (tx) =>
+      tx.fileRecord.updateMany({
+        where: { id: fileId, deletedAt: null },
+        data: { deletedAt: new Date(), status: 'PURGED' }
+      })
+    );
+
+    await deleteObject({ bucket: record.bucket, key: record.storageKey }).catch(() => {});
+    return { id: fileId, deleted: true };
+  }
+
+  /**
+   * Queues an ingestion job for an existing stored file.
+   */
+  static async queueIngestion(ctx, fileId, { domain, metadata = {} }) {
+    const record = await this.getFileById(ctx, fileId);
+    const rawJobSecret = crypto.randomBytes(32).toString('hex');
+    const jobSecretHash = crypto.createHash('sha256').update(rawJobSecret).digest('hex');
+
+    const importJob = await runInTenantContext(ctx, async (tx) => {
+      const rows = await tx.$queryRaw`
+        INSERT INTO "public"."import_jobs" (
+          "id",
+          "workspace_id",
+          "file_record_id",
+          "domain",
+          "status",
+          "metadata",
+          "job_secret_hash",
+          "job_secret_expires_at",
+          "updated_at"
+        )
+        VALUES (
+          gen_random_uuid(),
+          ${ctx.workspaceId}::uuid,
+          ${record.id}::uuid,
+          ${domain}::"import_domain",
+          'QUEUED'::"import_status",
+          ${JSON.stringify(metadata)}::jsonb,
+          ${jobSecretHash},
+          CURRENT_TIMESTAMP + interval '24 hours',
+          CURRENT_TIMESTAMP
+        )
+        RETURNING
+          "id",
+          "workspace_id" AS "workspaceId",
+          "file_record_id" AS "fileRecordId",
+          "domain"::text AS "domain",
+          "status"::text AS "status",
+          "created_at" AS "createdAt"
+      `;
+      return rows[0];
+    });
+
+    await enqueueIngestionJob({
+      jobId: importJob.id,
+      workspaceId: ctx.workspaceId,
+      fileRecordId: record.id,
+      domain: importJob.domain,
+      jobSecret: rawJobSecret
+    });
+
+    return importJob;
+  }
+
+  /**
+   * Lists import jobs in the pinned workspace (enforced by RLS).
+   */
+  static async listImportJobs(ctx) {
+    return runInTenantContext(ctx, (tx) =>
+      tx.$queryRaw`
+        SELECT
+          "id",
+          "workspace_id" AS "workspaceId",
+          "file_record_id" AS "fileRecordId",
+          "domain"::text AS "domain",
+          "status"::text AS "status",
+          "total_rows" AS "totalRows",
+          "processed_rows" AS "processedRows",
+          "successful_rows" AS "successfulRows",
+          "failed_rows" AS "failedRows",
+          "error_message" AS "errorMessage",
+          "created_at" AS "createdAt",
+          "updated_at" AS "updatedAt"
+        FROM "public"."import_jobs"
+        ORDER BY "created_at" DESC
+      `
+    );
+  }
+}

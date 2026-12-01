@@ -20,7 +20,12 @@ const envSchema = z.object({
     .string()
     .default('postgresql://northactive_app:northactive_app_secure@localhost:5432/northactive_dev?schema=public'),
   REDIS_URL: z.string().default('redis://localhost:6379'),
-  SESSION_SECRET: z.string().default('northactive_dev_session_secret')
+  SESSION_SECRET: z.string().default('northactive_dev_session_secret'),
+  S3_ENDPOINT: z.string().default('http://localhost:9000'),
+  S3_ACCESS_KEY: z.string().default('minioadmin'),
+  S3_SECRET_KEY: z.string().default('minioadmin'),
+  S3_BUCKET: z.string().default('northactive-data-vault'),
+  S3_REGION: z.string().default('us-east-1')
 });
 
 const parsed = envSchema.safeParse(process.env);
