@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { CheckCircle2, Database, FileSpreadsheet, RefreshCw, TrendingUp } from 'lucide-react';
 import { api } from '../lib/api.js';
 
 const DOMAINS = ['', 'SALES', 'INVENTORY', 'PRODUCTS', 'CUSTOMERS', 'SUPPLIERS'];
@@ -43,27 +45,37 @@ export function AnalyticsDashboard({ ctx }) {
   const totalAmount = (summary?.byDomain || []).reduce((acc, d) => acc + d.totalAmount, 0);
   const maxSeriesAmount = Math.max(1, ...timeseries.map((d) => d.totalAmount));
 
+  const kpis = [
+    { label: 'Vault Files', value: overview.totalFiles, icon: FileSpreadsheet, tone: 'text-[#F8F4EA]' },
+    {
+      label: 'Completed Jobs',
+      value: `${overview.completedJobs} / ${overview.totalImportJobs}`,
+      icon: CheckCircle2,
+      tone: 'text-emerald-400'
+    },
+    { label: 'Analyzed Records', value: overview.totalRecords, icon: Database, tone: 'text-[#FAEAAC]' },
+    { label: 'Total Value', value: totalAmount.toLocaleString(), icon: TrendingUp, tone: 'text-[#E2B055]' }
+  ];
+
   return (
     <section aria-labelledby="analytics-heading" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 id="analytics-heading" className="text-xl font-semibold text-white">
+          <h2 id="analytics-heading" className="text-xl font-bold text-[#F8F4EA]">
             Normalized Analytics &amp; KPIs
           </h2>
-          <p className="text-sm text-slate-400">
-            Real-time metrics isolated to your active workspace.
-          </p>
+          <p className="text-sm text-slate-400">Real-time metrics isolated to your active workspace.</p>
         </div>
 
         <div className="flex items-center gap-3">
-          <label htmlFor="analytics-domain-filter" className="text-sm text-slate-300">
+          <label htmlFor="analytics-domain-filter" className="text-xs font-semibold tracking-wider text-slate-300 uppercase">
             Domain
           </label>
           <select
             id="analytics-domain-filter"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
-            className="min-h-[38px] rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm text-white"
+            className="min-h-[38px] rounded-xl border border-[#E2B055]/25 bg-[#091121] px-3 py-1.5 text-sm text-[#F8F4EA]"
           >
             <option value="">All Domains</option>
             {DOMAINS.filter(Boolean).map((d) => (
@@ -76,44 +88,46 @@ export function AnalyticsDashboard({ ctx }) {
           <button
             type="button"
             onClick={loadAnalytics}
-            className="min-h-[38px] rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-sm font-medium text-slate-200 hover:bg-slate-700"
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E2B055]/25 bg-[#0E182D] px-3.5 py-1.5 text-sm font-medium text-slate-200 transition hover:border-[#E2B055]/60 hover:text-[#FAEAAC]"
           >
-            Refresh
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-300">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-300">
           {error}
         </div>
       )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
-          <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Vault Files</div>
-          <div className="mt-2 text-2xl font-bold text-[#F8F4EA]">{overview.totalFiles}</div>
-        </div>
-        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
-          <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Completed Jobs</div>
-          <div className="mt-2 text-2xl font-bold text-emerald-400">
-            {overview.completedJobs} / {overview.totalImportJobs}
-          </div>
-        </div>
-        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
-          <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Analyzed Records</div>
-          <div className="mt-2 text-2xl font-bold text-[#F6D992]">{overview.totalRecords}</div>
-        </div>
-        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
-          <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Total Value</div>
-          <div className="mt-2 text-2xl font-bold text-[#E2B055]">{totalAmount.toLocaleString()}</div>
-        </div>
+        {kpis.map((kpi, idx) => {
+          const Icon = kpi.icon;
+          return (
+            <motion.div
+              key={kpi.label}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05, duration: 0.3 }}
+              whileHover={{ y: -2 }}
+              className="na-glass-card rounded-2xl p-4 transition"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold tracking-wider text-slate-400 uppercase">{kpi.label}</span>
+                <Icon className="h-4 w-4 text-[#E2B055]" aria-hidden="true" />
+              </div>
+              <div className={`mt-2.5 text-2xl font-bold ${kpi.tone}`}>{kpi.value}</div>
+            </motion.div>
+          );
+        })}
       </div>
 
       {/* Timeseries Chart + Top Categories */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4 lg:col-span-2">
+        <div className="na-glass-card rounded-2xl p-5 lg:col-span-2">
           <h3 className="text-sm font-semibold text-[#F8F4EA]">Daily Value Timeseries</h3>
           {loading ? (
             <p className="mt-6 text-sm text-slate-400">Loading chart...</p>
@@ -130,8 +144,8 @@ export function AnalyticsDashboard({ ctx }) {
                 <title>Daily Value Timeseries</title>
                 <defs>
                   <linearGradient id="naBarGold" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#F6D992" />
-                    <stop offset="100%" stopColor="#B88228" />
+                    <stop offset="0%" stopColor="#FAEAAC" />
+                    <stop offset="100%" stopColor="#B88024" />
                   </linearGradient>
                 </defs>
                 {timeseries.map((point, idx) => {
@@ -140,7 +154,7 @@ export function AnalyticsDashboard({ ctx }) {
                   const y = 140 - barHeight;
                   return (
                     <g key={point.date}>
-                      <rect x={x} y={y} width="32" height={barHeight} rx="4" fill="url(#naBarGold)" />
+                      <rect x={x} y={y} width="32" height={barHeight} rx="5" fill="url(#naBarGold)" />
                       <text x={x + 16} y={y - 6} textAnchor="middle" fill="#F8F4EA" fontSize="10">
                         {point.totalAmount}
                       </text>
@@ -155,7 +169,7 @@ export function AnalyticsDashboard({ ctx }) {
           )}
         </div>
 
-        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
+        <div className="na-glass-card rounded-2xl p-5">
           <h3 className="text-sm font-semibold text-[#F8F4EA]">Top Categories</h3>
           {(summary?.topCategories || []).length === 0 ? (
             <p className="mt-4 text-sm text-slate-400">No categories yet.</p>
@@ -164,7 +178,7 @@ export function AnalyticsDashboard({ ctx }) {
               {summary.topCategories.map((cat) => (
                 <li
                   key={cat.category}
-                  className="flex items-center justify-between rounded-lg border border-[#E2B055]/15 bg-[#050A14]/80 px-3 py-2 text-sm"
+                  className="flex items-center justify-between rounded-xl border border-[#E2B055]/15 bg-[#040812]/80 px-3.5 py-2.5 text-sm"
                 >
                   <span className="truncate font-medium text-[#F8F4EA]">{cat.category}</span>
                   <span className="font-semibold text-[#E2B055]">{cat.totalAmount.toLocaleString()}</span>
@@ -176,24 +190,19 @@ export function AnalyticsDashboard({ ctx }) {
       </div>
 
       {/* Responsive Normalized Records Table */}
-      <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
-        <div
-          tabIndex={0}
-          role="region"
-          aria-labelledby="records-table-caption"
-          className="table-wrapper"
-        >
+      <div className="na-glass-card rounded-2xl p-5">
+        <div tabIndex={0} role="region" aria-labelledby="records-table-caption" className="table-wrapper">
           <table className="na-table text-left text-sm">
-            <caption id="records-table-caption" className="mb-3 text-left text-sm font-semibold text-white">
+            <caption id="records-table-caption" className="mb-3 text-left text-sm font-semibold text-[#F8F4EA]">
               Normalized Ingested Records ({records.length})
             </caption>
             <thead>
-              <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                <th scope="col" className="px-3 py-2">Date</th>
-                <th scope="col" className="px-3 py-2">Domain</th>
-                <th scope="col" className="px-3 py-2">Category</th>
-                <th scope="col" className="px-3 py-2">Quantity</th>
-                <th scope="col" className="px-3 py-2">Amount</th>
+              <tr className="border-b border-[#E2B055]/15 text-xs uppercase text-slate-400">
+                <th scope="col" className="px-3 py-2.5">Date</th>
+                <th scope="col" className="px-3 py-2.5">Domain</th>
+                <th scope="col" className="px-3 py-2.5">Category</th>
+                <th scope="col" className="px-3 py-2.5">Quantity</th>
+                <th scope="col" className="px-3 py-2.5">Amount</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
@@ -205,22 +214,22 @@ export function AnalyticsDashboard({ ctx }) {
                 </tr>
               ) : (
                 records.map((rec) => (
-                  <tr key={rec.id} className="hover:bg-slate-800/40">
-                    <td data-label="Date" className="px-3 py-2 text-slate-300">
+                  <tr key={rec.id} className="transition hover:bg-[#0E182D]/60">
+                    <td data-label="Date" className="px-3 py-2.5 text-slate-300">
                       {rec.recordDate ? String(rec.recordDate).slice(0, 10) : '-'}
                     </td>
-                    <td data-label="Domain" className="px-3 py-2">
-                      <span className="rounded bg-sky-500/10 px-2 py-0.5 text-xs font-medium text-sky-300">
+                    <td data-label="Domain" className="px-3 py-2.5">
+                      <span className="rounded-md border border-[#E2B055]/25 bg-[#E2B055]/10 px-2 py-0.5 text-xs font-semibold text-[#FAEAAC]">
                         {rec.domain}
                       </span>
                     </td>
-                    <td data-label="Category" className="px-3 py-2 font-medium text-white">
+                    <td data-label="Category" className="px-3 py-2.5 font-medium text-[#F8F4EA]">
                       {rec.category || '-'}
                     </td>
-                    <td data-label="Quantity" className="px-3 py-2 text-slate-300">
+                    <td data-label="Quantity" className="px-3 py-2.5 text-slate-300">
                       {rec.metricQuantity ?? '-'}
                     </td>
-                    <td data-label="Amount" className="px-3 py-2 font-semibold text-emerald-400">
+                    <td data-label="Amount" className="px-3 py-2.5 font-semibold text-[#E2B055]">
                       {rec.metricAmount ?? '-'}
                     </td>
                   </tr>

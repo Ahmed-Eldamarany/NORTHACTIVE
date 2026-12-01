@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
+import { Clock, FileText, Loader2, UploadCloud } from 'lucide-react';
 import { api } from '../lib/api.js';
 
 const DOMAINS = ['SALES', 'INVENTORY', 'PRODUCTS', 'CUSTOMERS', 'SUPPLIERS'];
@@ -54,7 +56,7 @@ export function DataVaultPanel({ ctx }) {
   return (
     <section aria-labelledby="vault-heading" className="space-y-6">
       <div>
-        <h2 id="vault-heading" className="text-xl font-semibold text-white">
+        <h2 id="vault-heading" className="text-xl font-bold text-[#F8F4EA]">
           Data Vault &amp; File Ingestion
         </h2>
         <p className="text-sm text-slate-400">
@@ -64,10 +66,10 @@ export function DataVaultPanel({ ctx }) {
 
       <form
         onSubmit={handleUpload}
-        className="flex flex-wrap items-end gap-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4"
+        className="na-glass-card flex flex-wrap items-end gap-4 rounded-2xl p-5"
       >
         <div className="min-w-[220px] flex-1">
-          <label htmlFor="vault-file-input" className="block text-sm font-medium text-slate-300">
+          <label htmlFor="vault-file-input" className="block text-xs font-semibold tracking-wider text-slate-300 uppercase">
             Select File
           </label>
           <input
@@ -75,19 +77,19 @@ export function DataVaultPanel({ ctx }) {
             type="file"
             accept=".csv,.xlsx,.xls,.pdf,.json,.txt"
             onChange={(e) => setFile(e.target.files?.[0] || null)}
-            className="mt-1 block w-full text-sm text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-800 file:px-3 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-slate-700"
+            className="mt-1.5 block w-full text-sm text-slate-300 file:mr-3 file:rounded-xl file:border file:border-[#E2B055]/30 file:bg-[#0E182D] file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-[#FAEAAC] hover:file:bg-[#15223D]"
           />
         </div>
 
         <div>
-          <label htmlFor="vault-domain-select" className="block text-sm font-medium text-slate-300">
+          <label htmlFor="vault-domain-select" className="block text-xs font-semibold tracking-wider text-slate-300 uppercase">
             Ingestion Domain
           </label>
           <select
             id="vault-domain-select"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
-            className="mt-1 min-h-[38px] rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-white"
+            className="mt-1.5 min-h-[40px] rounded-xl border border-[#E2B055]/25 bg-[#040812] px-3 py-1.5 text-sm text-[#F8F4EA]"
           >
             {DOMAINS.map((d) => (
               <option key={d} value={d}>
@@ -97,53 +99,79 @@ export function DataVaultPanel({ ctx }) {
           </select>
         </div>
 
-        <button
+        <motion.button
           type="submit"
           disabled={uploading}
-          className="min-h-[38px] rounded-lg bg-gradient-to-r from-[#E6BD6A] to-[#C28A2E] px-4 py-2 text-sm font-bold text-[#050A14] hover:brightness-110 disabled:opacity-50"
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.99 }}
+          className="na-btn-gold inline-flex min-h-[40px] items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold disabled:opacity-50"
         >
-          {uploading ? 'Uploading...' : 'Upload & Ingest'}
-        </button>
+          {uploading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Uploading...</span>
+            </>
+          ) : (
+            <>
+              <UploadCloud className="h-4 w-4" aria-hidden="true" />
+              <span>Upload &amp; Ingest</span>
+            </>
+          )}
+        </motion.button>
       </form>
 
       {message && (
-        <div role="status" className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
+        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-300">
           {message}
         </div>
       )}
       {error && (
-        <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-300">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-300">
           {error}
         </div>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <h3 className="text-sm font-semibold text-white">Stored Files ({files.length})</h3>
+        <div className="na-glass-card rounded-2xl p-5">
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-[#E2B055]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[#F8F4EA]">Stored Files ({files.length})</h3>
+          </div>
           <ul className="mt-3 space-y-2 text-sm">
             {files.length === 0 ? (
               <li className="text-slate-400">No files uploaded yet.</li>
             ) : (
               files.map((f) => (
-                <li key={f.id} className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2">
-                  <span className="truncate font-medium text-slate-200">{f.originalFilename}</span>
-                  <span className="text-xs text-slate-400">{f.status} • {f.sizeBytes} B</span>
+                <li
+                  key={f.id}
+                  className="flex items-center justify-between rounded-xl border border-[#E2B055]/15 bg-[#040812]/80 px-3.5 py-2.5"
+                >
+                  <span className="truncate font-medium text-[#F8F4EA]">{f.originalFilename}</span>
+                  <span className="text-xs text-slate-400">
+                    {f.status} • {f.sizeBytes} B
+                  </span>
                 </li>
               ))
             )}
           </ul>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <h3 className="text-sm font-semibold text-white">Import Jobs ({imports.length})</h3>
+        <div className="na-glass-card rounded-2xl p-5">
+          <div className="flex items-center gap-2">
+            <Clock className="h-4 w-4 text-[#E2B055]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[#F8F4EA]">Import Jobs ({imports.length})</h3>
+          </div>
           <ul className="mt-3 space-y-2 text-sm">
             {imports.length === 0 ? (
               <li className="text-slate-400">No import jobs queued yet.</li>
             ) : (
               imports.map((job) => (
-                <li key={job.id} className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2">
-                  <span className="font-medium text-slate-200">{job.domain}</span>
-                  <span className="text-xs text-sky-300">
+                <li
+                  key={job.id}
+                  className="flex items-center justify-between rounded-xl border border-[#E2B055]/15 bg-[#040812]/80 px-3.5 py-2.5"
+                >
+                  <span className="font-medium text-[#F8F4EA]">{job.domain}</span>
+                  <span className="text-xs font-semibold text-[#FAEAAC]">
                     {job.status} ({job.successfulRows}/{job.totalRows} rows)
                   </span>
                 </li>

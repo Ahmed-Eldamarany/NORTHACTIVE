@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { Bot, Loader2, Send, Sparkles, User } from 'lucide-react';
 import { api } from '../lib/api.js';
 
 const SUGGESTED_QUESTIONS = [
@@ -41,10 +43,13 @@ export function AiAssistantPanel({ ctx }) {
   return (
     <section aria-labelledby="ai-heading" className="space-y-5">
       <div>
-        <h2 id="ai-heading" className="text-xl font-semibold text-white">
-          NORTHACTIVE AI Assistant
-        </h2>
-        <p className="text-sm text-slate-400">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-[#E2B055]" aria-hidden="true" />
+          <h2 id="ai-heading" className="text-xl font-bold text-[#F8F4EA]">
+            NORTHACTIVE AI Assistant
+          </h2>
+        </div>
+        <p className="mt-1 text-sm text-slate-400">
           Ask questions in Arabic or English — grounded strictly in your workspace&apos;s RLS-protected data.
         </p>
       </div>
@@ -56,7 +61,7 @@ export function AiAssistantPanel({ ctx }) {
             type="button"
             onClick={() => askQuestion(q)}
             disabled={loading}
-            className="min-h-[34px] rounded-full border border-slate-700 bg-slate-900 px-3 py-1 text-xs text-slate-300 hover:border-sky-500 hover:text-white"
+            className="min-h-[34px] rounded-full border border-[#E2B055]/25 bg-[#0A1222] px-3.5 py-1 text-xs font-medium text-slate-200 transition hover:border-[#E2B055] hover:text-[#FAEAAC]"
           >
             {q}
           </button>
@@ -64,36 +69,54 @@ export function AiAssistantPanel({ ctx }) {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-300">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-300">
           {error}
         </div>
       )}
 
-      <div className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/60 p-4 min-h-[240px]">
+      <div className="na-glass-card min-h-[260px] space-y-3 rounded-2xl p-5">
         {messages.length === 0 ? (
           <p className="text-sm text-slate-400">Ask a question below to analyze your workspace metrics.</p>
         ) : (
           messages.map((msg, idx) => (
-            <div
+            <motion.div
               key={idx}
-              className={`rounded-lg p-3 text-sm ${
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25 }}
+              className={`rounded-xl p-3.5 text-sm ${
                 msg.role === 'user'
-                  ? 'ml-auto max-w-xl bg-sky-600/20 border border-sky-500/30 text-white'
-                  : 'mr-auto max-w-2xl bg-slate-950 border border-slate-800 text-slate-200'
+                  ? 'ml-auto max-w-xl border border-[#E2B055]/35 bg-[#E2B055]/15 text-[#F8F4EA]'
+                  : 'mr-auto max-w-2xl border border-[#E2B055]/15 bg-[#040812]/90 text-slate-200'
               }`}
             >
+              <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#E2B055] uppercase">
+                {msg.role === 'user' ? (
+                  <>
+                    <User className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>You</span>
+                  </>
+                ) : (
+                  <>
+                    <Bot className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>NORTHACTIVE AI</span>
+                  </>
+                )}
+              </div>
               <p dir="auto">{msg.text}</p>
               {msg.citations?.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-400">
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 text-sky-300">{msg.mode}</span>
+                <div className="mt-2.5 flex flex-wrap gap-2 text-xs text-slate-400">
+                  <span className="rounded bg-[#E2B055]/15 px-2 py-0.5 font-medium text-[#FAEAAC]">
+                    {msg.mode}
+                  </span>
                   {msg.citations.map((c, i) => (
-                    <span key={i} className="rounded bg-slate-900 px-1.5 py-0.5">
+                    <span key={i} className="rounded bg-[#0E182D] px-2 py-0.5">
                       {c}
                     </span>
                   ))}
                 </div>
               )}
-            </div>
+            </motion.div>
           ))
         )}
       </div>
@@ -115,15 +138,27 @@ export function AiAssistantPanel({ ctx }) {
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="اسأل عن المبيعات أو الفروع أو أداء العمل..."
-          className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500"
+          className="flex-1 rounded-xl border border-[#E2B055]/25 bg-[#040812] px-4 py-2.5 text-sm text-[#F8F4EA] placeholder-slate-500 focus:border-[#E2B055]"
         />
-        <button
+        <motion.button
           type="submit"
           disabled={loading || !question.trim()}
-          className="min-h-[40px] rounded-lg bg-gradient-to-r from-[#E6BD6A] to-[#C28A2E] px-5 py-2 text-sm font-bold text-[#050A14] hover:brightness-110 disabled:opacity-50"
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.99 }}
+          className="na-btn-gold inline-flex min-h-[42px] items-center gap-2 rounded-xl px-5 py-2 text-sm font-bold disabled:opacity-50"
         >
-          {loading ? 'Analyzing...' : 'Ask AI'}
-        </button>
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Analyzing...</span>
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span>Ask AI</span>
+            </>
+          )}
+        </motion.button>
       </form>
     </section>
   );
