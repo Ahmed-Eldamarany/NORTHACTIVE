@@ -2,7 +2,8 @@ import { Worker } from 'bullmq';
 import { redisConfig } from '../config/redis.js';
 
 export const QUEUES = Object.freeze({
-  SYSTEM: 'system-queue'
+  SYSTEM: 'system-queue',
+  DATA_INGESTION: 'data-ingestion-queue'
 });
 
 /**

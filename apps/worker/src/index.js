@@ -1,5 +1,7 @@
 import { env } from './config/env.js';
+import { closeWorkerPool } from './config/database.js';
 import { getRedisClient, checkRedisConnection } from './config/redis.js';
+import { processIngestionJob } from './processors/ingestion.processor.js';
 import { createWorker, QUEUES } from './queues/index.js';
 
 console.log('================================================================');
@@ -9,6 +11,7 @@ console.log(` Redis target: ${env.REDIS_HOST}:${env.REDIS_PORT}`);
 console.log('================================================================');
 
 let systemWorker = null;
+let ingestionWorker = null;
 let redisClient = null;
 
 async function bootstrap() {
@@ -32,7 +35,12 @@ async function bootstrap() {
     return { processedAt: new Date().toISOString() };
   });
 
-  console.log(`[Worker] Worker registered for [${QUEUES.SYSTEM}]. Active and awaiting jobs.`);
+  // Data Vault file ingestion worker
+  ingestionWorker = createWorker(QUEUES.DATA_INGESTION, processIngestionJob);
+
+  console.log(
+    `[Worker] Workers registered for [${QUEUES.SYSTEM}, ${QUEUES.DATA_INGESTION}]. Active and awaiting jobs.`
+  );
 }
 
 /**
@@ -45,8 +53,13 @@ async function shutdown(signal) {
     if (systemWorker) {
       console.log('[Worker] Closing queue workers...');
       await systemWorker.close();
+    }
+    if (ingestionWorker) {
+      await ingestionWorker.close();
       console.log('[Worker] Queue workers closed.');
     }
+
+    await closeWorkerPool();
 
     if (redisClient) {
       console.log('[Worker] Closing Redis client...');
