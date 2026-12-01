@@ -1,29 +1,44 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { BarChart3, FolderLock, Layers, LogOut, Sparkles } from 'lucide-react';
+import { BarChart3, Building2, FolderLock, Globe, Layers, LogOut, Sparkles } from 'lucide-react';
 import { AiAssistantPanel } from './components/AiAssistantPanel.jsx';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard.jsx';
 import { BrandLogo } from './components/BrandLogo.jsx';
 import { DataVaultPanel } from './components/DataVaultPanel.jsx';
 import { LoginView } from './components/LoginView.jsx';
+import { OperationsPanel } from './components/OperationsPanel.jsx';
 import { ThemeToggle } from './components/ThemeToggle.jsx';
 import { api } from './lib/api.js';
 
 const TABS = [
-  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'vault', label: 'Data Vault', icon: FolderLock },
-  { id: 'ai', label: 'AI Assistant', icon: Sparkles }
+  { id: 'analytics', labelEn: 'Analytics', labelAr: 'التحليلات', icon: BarChart3 },
+  { id: 'vault', labelEn: 'Data Vault', labelAr: 'خزنة البيانات', icon: FolderLock },
+  { id: 'operations', labelEn: 'Operations', labelAr: 'الفروع والتشغيل', icon: Building2 },
+  { id: 'ai', labelEn: 'AI Assistant', labelAr: 'المساعد الذكي', icon: Sparkles }
 ];
 
 export default function App() {
   const [session, setSession] = useState(null);
   const [workspaceId, setWorkspaceId] = useState('');
   const [activeTab, setActiveTab] = useState('analytics');
+  const [lang, setLang] = useState('en');
+
+  useEffect(() => {
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   function handleAuthenticated({ token, user, orgId, workspaces }) {
     setSession({ token, user, orgId, workspaces });
     setWorkspaceId(workspaces?.[0]?.id || '');
     setActiveTab('analytics');
+  }
+
+  function handleWorkspaceCreated(ws) {
+    setSession((prev) =>
+      prev ? { ...prev, workspaces: [...(prev.workspaces || []), ws] } : prev
+    );
+    setWorkspaceId(ws.id);
   }
 
   async function handleLogout() {
@@ -42,6 +57,8 @@ export default function App() {
       workspaceId
     };
   }, [session, workspaceId]);
+
+  const isAr = lang === 'ar';
 
   return (
     <MotionConfig reducedMotion="user">
@@ -69,7 +86,7 @@ export default function App() {
                       htmlFor="workspace-switcher"
                       className="text-[11px] font-semibold tracking-wider text-[var(--na-gold)] uppercase"
                     >
-                      Workspace
+                      {isAr ? 'مساحة العمل' : 'Workspace'}
                     </label>
                     <select
                       id="workspace-switcher"
@@ -93,6 +110,16 @@ export default function App() {
                 </>
               )}
 
+              <button
+                type="button"
+                onClick={() => setLang((l) => (l === 'en' ? 'ar' : 'en'))}
+                aria-label="Toggle language and RTL"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-elevated)] px-3 py-1 text-xs font-semibold text-[var(--na-text)] transition hover:border-[var(--na-gold)]"
+              >
+                <Globe className="h-3.5 w-3.5 text-[var(--na-gold)]" aria-hidden="true" />
+                <span>{isAr ? 'EN' : 'عربي'}</span>
+              </button>
+
               <ThemeToggle />
 
               {session && (
@@ -102,14 +129,14 @@ export default function App() {
                   className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl border border-[var(--na-border-subtle)] bg-[var(--na-surface-elevated)] px-3 py-1 text-xs font-medium text-[var(--na-text)] transition hover:border-[var(--na-gold)]"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign out</span>
+                  <span>{isAr ? 'خروج' : 'Sign out'}</span>
                 </button>
               )}
             </div>
           </div>
 
           {session && (
-            <nav aria-label="Primary" className="mx-auto mt-3.5 flex max-w-6xl gap-2">
+            <nav aria-label="Primary" className="mx-auto mt-3.5 flex max-w-6xl flex-wrap gap-2">
               {TABS.map((tab) => {
                 const active = activeTab === tab.id;
                 const Icon = tab.icon;
@@ -126,7 +153,7 @@ export default function App() {
                     }`}
                   >
                     <Icon className="h-4 w-4" aria-hidden="true" />
-                    <span>{tab.label}</span>
+                    <span>{isAr ? tab.labelAr : tab.labelEn}</span>
                   </button>
                 );
               })}
@@ -149,14 +176,21 @@ export default function App() {
               <h1 className="visually-hidden">NORTHACTIVE Workspace Console</h1>
               <AnimatePresence mode="wait">
                 <motion.div
-                  key={`${workspaceId}-${activeTab}`}
+                  key={`${workspaceId}-${activeTab}-${lang}`}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  {activeTab === 'analytics' && <AnalyticsDashboard ctx={tenantCtx} />}
+                  {activeTab === 'analytics' && <AnalyticsDashboard ctx={tenantCtx} lang={lang} />}
                   {activeTab === 'vault' && <DataVaultPanel ctx={tenantCtx} />}
+                  {activeTab === 'operations' && (
+                    <OperationsPanel
+                      ctx={tenantCtx}
+                      lang={lang}
+                      onWorkspaceCreated={handleWorkspaceCreated}
+                    />
+                  )}
                   {activeTab === 'ai' && <AiAssistantPanel ctx={tenantCtx} />}
                 </motion.div>
               </AnimatePresence>

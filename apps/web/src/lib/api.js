@@ -35,6 +35,15 @@ export const api = {
 
   listWorkspaces: (token, orgId) =>
     request('/workspaces', { token, orgId }),
+  createWorkspace: (ctx, { name, slug }) =>
+    request('/workspaces', { ...ctx, method: 'POST', body: { name, slug } }),
+
+  listBranches: (ctx) =>
+    request('/branches', ctx),
+  createBranch: (ctx, body) =>
+    request('/branches', { ...ctx, method: 'POST', body }),
+  updateBranch: (ctx, branchId, body) =>
+    request(`/branches/${branchId}`, { ...ctx, method: 'PATCH', body }),
 
   listFiles: (ctx) =>
     request('/data-vault/files', ctx),
