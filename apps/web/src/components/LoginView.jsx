@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowRight,
   BarChart3,
@@ -54,8 +54,18 @@ export function LoginView({ onAuthenticated }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [activePillar, setActivePillar] = useState(0);
+  const [isPillarHovered, setIsPillarHovered] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const shouldReduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (shouldReduceMotion || isPillarHovered) return;
+    const timer = setInterval(() => {
+      setActivePillar((prev) => (prev + 1) % PILLARS.length);
+    }, 3400);
+    return () => clearInterval(timer);
+  }, [shouldReduceMotion, isPillarHovered]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -142,29 +152,49 @@ export function LoginView({ onAuthenticated }) {
           />
         </div>
 
-        {/* Interactive 5 Operational Pillars */}
-        <div className="mt-6 space-y-3">
+        {/* Interactive 5 Operational Pillars with smooth gliding highlight */}
+        <div
+          className="mt-6 space-y-3"
+          onMouseEnter={() => setIsPillarHovered(true)}
+          onMouseLeave={() => setIsPillarHovered(false)}
+        >
           <div className="flex flex-wrap items-center gap-2">
             {PILLARS.map((pillar, idx) => {
               const Icon = pillar.icon;
               const isSelected = idx === activePillar;
               return (
-                <motion.button
+                <button
                   key={pillar.label}
                   type="button"
                   onMouseEnter={() => setActivePillar(idx)}
+                  onFocus={() => {
+                    setIsPillarHovered(true);
+                    setActivePillar(idx);
+                  }}
+                  onBlur={() => setIsPillarHovered(false)}
                   onClick={() => setActivePillar(idx)}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.97 }}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`relative inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors duration-200 ${
                     isSelected
-                      ? 'border-[var(--na-gold)] bg-[#E2B055]/15 text-[var(--na-gold-bright)] shadow-[0_0_18px_-4px_rgba(226,176,85,0.45)]'
-                      : 'border-[var(--na-border)] bg-[var(--na-surface-subtle)] text-[var(--na-muted)] hover:border-[var(--na-gold)] hover:text-[var(--na-text)]'
+                      ? 'border-transparent text-[var(--na-gold-bright)]'
+                      : 'border-[var(--na-border)] bg-[var(--na-surface-subtle)] text-[var(--na-muted)] hover:text-[var(--na-text)]'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5 text-[var(--na-gold)]" aria-hidden="true" />
-                  <span>{pillar.label}</span>
-                </motion.button>
+                  {isSelected && (
+                    <motion.span
+                      layoutId="na-pillar-pill"
+                      transition={{ type: 'spring', stiffness: 340, damping: 30 }}
+                      className="absolute inset-0 rounded-xl border border-[var(--na-gold)] bg-[#E2B055]/15 shadow-[0_0_20px_-4px_rgba(226,176,85,0.45)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon
+                    className={`relative z-10 h-3.5 w-3.5 transition-transform duration-200 ${
+                      isSelected ? 'scale-110 text-[var(--na-gold)]' : 'text-[var(--na-gold)]/75'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span className="relative z-10">{pillar.label}</span>
+                </button>
               );
             })}
           </div>
@@ -172,10 +202,10 @@ export function LoginView({ onAuthenticated }) {
           <AnimatePresence mode="wait">
             <motion.p
               key={currentPillar.label}
-              initial={{ opacity: 0, x: 8 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -8 }}
-              transition={{ duration: 0.2 }}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               className="min-h-[22px] text-xs font-medium text-[var(--na-gold)]"
             >
               {currentPillar.detail}
