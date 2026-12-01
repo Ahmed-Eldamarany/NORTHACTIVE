@@ -16,14 +16,14 @@
   --na-bg: light-dark(#FAF7F0, #040812);
   --na-header-bg: light-dark(rgba(250, 247, 240, 0.88), rgba(6, 12, 26, 0.85));
   --na-surface: light-dark(#FFFFFF, #091121);
-  --na-surface-subtle: light-dark(#F3EFE4, #040812);
-  --na-surface-elevated: light-dark(#EFE9DA, #0E182D);
+  --na-surface-subtle: light-dark(#FAF7F0, #040812);
+  --na-surface-elevated: light-dark(#F2ECE0, #0E182D);
   --na-text: light-dark(#0A1326, #F8F4EA);
   --na-muted: light-dark(#475569, #94A3B8);
   --na-gold: light-dark(#A87219, #E2B055);
-  --na-gold-bright: light-dark(#8F5F10, #FFF2B8);
-  --na-border: light-dark(rgba(168, 114, 25, 0.22), rgba(226, 176, 85, 0.2));
-  --na-border-subtle: light-dark(rgba(10, 19, 38, 0.12), rgba(51, 65, 85, 0.7));
+  --na-gold-bright: light-dark(#7A4E0B, #FFF2B8);
+  --na-border: light-dark(rgba(168, 114, 25, 0.24), rgba(226, 176, 85, 0.2));
+  --na-border-subtle: light-dark(rgba(10, 19, 38, 0.16), rgba(51, 65, 85, 0.7));
   --na-grid-line: light-dark(rgba(168, 114, 25, 0.06), rgba(226, 176, 85, 0.035));
   --na-glow-1: light-dark(rgba(226, 176, 85, 0.14), rgba(226, 176, 85, 0.09));
   --na-glow-2: light-dark(rgba(168, 114, 25, 0.08), rgba(184, 130, 40, 0.07));
@@ -36,8 +36,12 @@
     0 24px 60px -15px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(246, 217, 146, 0.16)
   );
   --na-table-head: light-dark(#F3EFE4, #0B1426);
-  --na-bldg-top: light-dark(#EDE4CF, #16284A);
+  --na-input-bg: light-dark(#FFFFFF, #040812);
+  --na-bldg-top: light-dark(#EFE6D2, #16284A);
+  --na-bldg-cap: light-dark(#E5D7B8, #0E1B33);
   --na-bldg-bottom: light-dark(#FAF7F0, #060D1B);
+  --na-arc-highlight: light-dark(#A87219, #FFF2B8);
+  --na-window-lit: light-dark(#C48824, #FFF2B8);
 }
 
 body {
@@ -66,7 +70,7 @@ body {
 }
 
 .na-input {
-  background-color: var(--na-surface-subtle);
+  background-color: var(--na-input-bg);
   color: var(--na-text);
   border: 1px solid var(--na-border-subtle);
   transition: border-color 0.2s ease, background-color 0.2s ease;

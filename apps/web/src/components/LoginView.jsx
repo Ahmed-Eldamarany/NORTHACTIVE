@@ -188,18 +188,18 @@ export function LoginView({ onAuthenticated }) {
           <svg viewBox="0 0 560 148" fill="none" aria-hidden="true" className="w-full">
             <defs>
               <linearGradient id="naHorizonGlow" x1="0" y1="128" x2="560" y2="128" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#E2B055" stopOpacity="0.02" />
-                <stop offset="50%" stopColor="#FFF2B8" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#E2B055" stopOpacity="0.05" />
+                <stop offset="0%" stopColor="var(--na-gold)" stopOpacity="0.06" />
+                <stop offset="50%" stopColor="var(--na-arc-highlight)" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="var(--na-gold)" stopOpacity="0.08" />
               </linearGradient>
               <radialGradient id="naUnderGlow" cx="50%" cy="100%" r="55%">
-                <stop offset="0%" stopColor="#E2B055" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="#E2B055" stopOpacity="0" />
+                <stop offset="0%" stopColor="var(--na-gold)" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="var(--na-gold)" stopOpacity="0" />
               </radialGradient>
               <linearGradient id="naArcPath" x1="28" y1="104" x2="520" y2="14" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#E2B055" stopOpacity="0.2" />
-                <stop offset="55%" stopColor="#FFF2B8" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#E2B055" stopOpacity="0.6" />
+                <stop offset="0%" stopColor="var(--na-gold)" stopOpacity="0.35" />
+                <stop offset="55%" stopColor="var(--na-arc-highlight)" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="var(--na-gold)" stopOpacity="0.7" />
               </linearGradient>
               <linearGradient id="naBldgFill" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--na-bldg-top)" />
@@ -217,9 +217,9 @@ export function LoginView({ onAuthenticated }) {
               transition={{ delay: 0.1, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
               style={{ originY: '128px' }}
             >
-              <rect x="26" y="106" width="28" height="22" rx="1" stroke="#E2B055" strokeOpacity="0.65" fill="url(#naBldgFill)" />
-              <path d="M24 106L29 99H51L56 106Z" stroke="#FAEAAC" strokeOpacity="0.7" fill="#132341" />
-              <rect x="35" y="114" width="10" height="8" fill="#FFF2B8" fillOpacity="0.5" />
+              <rect x="26" y="106" width="28" height="22" rx="1" stroke="var(--na-gold)" strokeOpacity="0.7" fill="url(#naBldgFill)" />
+              <path d="M24 106L29 99H51L56 106Z" stroke="var(--na-gold)" strokeOpacity="0.85" fill="var(--na-bldg-cap)" />
+              <rect x="35" y="114" width="10" height="8" fill="var(--na-window-lit)" fillOpacity="0.7" />
             </motion.g>
 
             {/* 2. Clinic / Medical Center with Cross */}
@@ -229,11 +229,11 @@ export function LoginView({ onAuthenticated }) {
               transition={{ delay: 0.18, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
               style={{ originY: '128px' }}
             >
-              <rect x="76" y="96" width="32" height="32" rx="1" stroke="#E2B055" strokeOpacity="0.7" fill="url(#naBldgFill)" />
-              <rect x="86" y="88" width="12" height="8" stroke="#FAEAAC" strokeOpacity="0.7" fill="#0E1B33" />
-              <path d="M90 92H94M92 90V94" stroke="#FFF2B8" strokeWidth="1.4" />
-              <rect x="83" y="104" width="6" height="5" fill="#FAEAAC" fillOpacity="0.55" />
-              <rect x="95" y="104" width="6" height="5" fill="#E2B055" fillOpacity="0.4" />
+              <rect x="76" y="96" width="32" height="32" rx="1" stroke="var(--na-gold)" strokeOpacity="0.75" fill="url(#naBldgFill)" />
+              <rect x="86" y="88" width="12" height="8" stroke="var(--na-gold)" strokeOpacity="0.8" fill="var(--na-bldg-cap)" />
+              <path d="M90 92H94M92 90V94" stroke="var(--na-arc-highlight)" strokeWidth="1.4" />
+              <rect x="83" y="104" width="6" height="5" fill="var(--na-window-lit)" fillOpacity="0.65" />
+              <rect x="95" y="104" width="6" height="5" fill="var(--na-gold)" fillOpacity="0.45" />
             </motion.g>
 
             {/* 3. Multi-story Commercial Storefront */}
@@ -243,11 +243,11 @@ export function LoginView({ onAuthenticated }) {
               transition={{ delay: 0.26, duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
               style={{ originY: '128px' }}
             >
-              <rect x="132" y="86" width="34" height="42" rx="1.5" stroke="#E2B055" strokeOpacity="0.72" fill="url(#naBldgFill)" />
-              <rect x="139" y="94" width="7" height="5" fill="#FFF2B8" fillOpacity="0.6" />
-              <rect x="152" y="94" width="7" height="5" fill="#E2B055" fillOpacity="0.4" />
-              <rect x="139" y="104" width="7" height="5" fill="#E2B055" fillOpacity="0.4" />
-              <rect x="152" y="104" width="7" height="5" fill="#FFF2B8" fillOpacity="0.65" />
+              <rect x="132" y="86" width="34" height="42" rx="1.5" stroke="var(--na-gold)" strokeOpacity="0.75" fill="url(#naBldgFill)" />
+              <rect x="139" y="94" width="7" height="5" fill="var(--na-window-lit)" fillOpacity="0.65" />
+              <rect x="152" y="94" width="7" height="5" fill="var(--na-gold)" fillOpacity="0.45" />
+              <rect x="139" y="104" width="7" height="5" fill="var(--na-gold)" fillOpacity="0.45" />
+              <rect x="152" y="104" width="7" height="5" fill="var(--na-window-lit)" fillOpacity="0.7" />
             </motion.g>
 
             {/* 4. Sawtooth Industrial Factory + Smokestacks */}
@@ -257,16 +257,16 @@ export function LoginView({ onAuthenticated }) {
               transition={{ delay: 0.34, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
               style={{ originY: '128px' }}
             >
-              <rect x="196" y="70" width="4" height="14" stroke="#E2B055" strokeOpacity="0.65" fill="#0E1B33" />
-              <rect x="206" y="68" width="4" height="16" stroke="#E2B055" strokeOpacity="0.65" fill="#0E1B33" />
+              <rect x="196" y="70" width="4" height="14" stroke="var(--na-gold)" strokeOpacity="0.75" fill="var(--na-bldg-cap)" />
+              <rect x="206" y="68" width="4" height="16" stroke="var(--na-gold)" strokeOpacity="0.75" fill="var(--na-bldg-cap)" />
               <path
                 d="M190 128V88L206 78V88L222 78V88L236 80V128Z"
-                stroke="#E2B055"
-                strokeOpacity="0.78"
+                stroke="var(--na-gold)"
+                strokeOpacity="0.8"
                 fill="url(#naBldgFill)"
               />
-              <rect x="198" y="98" width="12" height="6" fill="#FFF2B8" fillOpacity="0.5" />
-              <rect x="216" y="98" width="12" height="6" fill="#E2B055" fillOpacity="0.45" />
+              <rect x="198" y="98" width="12" height="6" fill="var(--na-window-lit)" fillOpacity="0.55" />
+              <rect x="216" y="98" width="12" height="6" fill="var(--na-gold)" fillOpacity="0.45" />
             </motion.g>
 
             {/* 5. Mid-Rise Corporate Office */}
@@ -276,12 +276,12 @@ export function LoginView({ onAuthenticated }) {
               transition={{ delay: 0.42, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
               style={{ originY: '128px' }}
             >
-              <rect x="262" y="68" width="36" height="60" rx="1.5" stroke="#E2B055" strokeOpacity="0.8" fill="url(#naBldgFill)" />
-              <rect x="270" y="77" width="7" height="4" fill="#FFF2B8" fillOpacity="0.7" />
-              <rect x="283" y="77" width="7" height="4" fill="#E2B055" fillOpacity="0.45" />
-              <rect x="270" y="88" width="7" height="4" fill="#E2B055" fillOpacity="0.45" />
-              <rect x="283" y="88" width="7" height="4" fill="#FFF2B8" fillOpacity="0.75" />
-              <rect x="270" y="99" width="7" height="4" fill="#FFF2B8" fillOpacity="0.55" />
+              <rect x="262" y="68" width="36" height="60" rx="1.5" stroke="var(--na-gold)" strokeOpacity="0.82" fill="url(#naBldgFill)" />
+              <rect x="270" y="77" width="7" height="4" fill="var(--na-window-lit)" fillOpacity="0.75" />
+              <rect x="283" y="77" width="7" height="4" fill="var(--na-gold)" fillOpacity="0.45" />
+              <rect x="270" y="88" width="7" height="4" fill="var(--na-gold)" fillOpacity="0.45" />
+              <rect x="283" y="88" width="7" height="4" fill="var(--na-window-lit)" fillOpacity="0.8" />
+              <rect x="270" y="99" width="7" height="4" fill="var(--na-window-lit)" fillOpacity="0.6" />
             </motion.g>
 
             {/* 6. Slanted Modern Tower */}
@@ -291,11 +291,11 @@ export function LoginView({ onAuthenticated }) {
               transition={{ delay: 0.5, duration: 0.58, ease: [0.22, 1, 0.36, 1] }}
               style={{ originY: '128px' }}
             >
-              <path d="M324 128V58L364 46V128Z" stroke="#FAEAAC" strokeOpacity="0.82" fill="url(#naBldgFill)" />
-              <rect x="333" y="68" width="8" height="4" fill="#FFF2B8" fillOpacity="0.75" />
-              <rect x="347" y="64" width="8" height="4" fill="#E2B055" fillOpacity="0.5" />
-              <rect x="333" y="80" width="8" height="4" fill="#E2B055" fillOpacity="0.45" />
-              <rect x="347" y="78" width="8" height="4" fill="#FFF2B8" fillOpacity="0.7" />
+              <path d="M324 128V58L364 46V128Z" stroke="var(--na-arc-highlight)" strokeOpacity="0.85" fill="url(#naBldgFill)" />
+              <rect x="333" y="68" width="8" height="4" fill="var(--na-window-lit)" fillOpacity="0.75" />
+              <rect x="347" y="64" width="8" height="4" fill="var(--na-gold)" fillOpacity="0.5" />
+              <rect x="333" y="80" width="8" height="4" fill="var(--na-gold)" fillOpacity="0.45" />
+              <rect x="347" y="78" width="8" height="4" fill="var(--na-window-lit)" fillOpacity="0.7" />
             </motion.g>
 
             {/* 7. Stepped Enterprise High-Rise */}
@@ -305,13 +305,13 @@ export function LoginView({ onAuthenticated }) {
               transition={{ delay: 0.58, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
               style={{ originY: '128px' }}
             >
-              <rect x="392" y="40" width="42" height="88" rx="1.5" stroke="#FAEAAC" strokeOpacity="0.88" fill="url(#naBldgFill)" />
-              <rect x="401" y="32" width="24" height="8" stroke="#FAEAAC" strokeOpacity="0.85" fill="#0E1B33" />
-              <rect x="401" y="50" width="9" height="4" fill="#FFF2B8" fillOpacity="0.85" />
-              <rect x="416" y="50" width="9" height="4" fill="#E2B055" fillOpacity="0.55" />
-              <rect x="401" y="62" width="9" height="4" fill="#E2B055" fillOpacity="0.5" />
-              <rect x="416" y="62" width="9" height="4" fill="#FFF2B8" fillOpacity="0.8" />
-              <rect x="401" y="74" width="9" height="4" fill="#FFF2B8" fillOpacity="0.6" />
+              <rect x="392" y="40" width="42" height="88" rx="1.5" stroke="var(--na-arc-highlight)" strokeOpacity="0.88" fill="url(#naBldgFill)" />
+              <rect x="401" y="32" width="24" height="8" stroke="var(--na-arc-highlight)" strokeOpacity="0.85" fill="var(--na-bldg-cap)" />
+              <rect x="401" y="50" width="9" height="4" fill="var(--na-window-lit)" fillOpacity="0.85" />
+              <rect x="416" y="50" width="9" height="4" fill="var(--na-gold)" fillOpacity="0.55" />
+              <rect x="401" y="62" width="9" height="4" fill="var(--na-gold)" fillOpacity="0.5" />
+              <rect x="416" y="62" width="9" height="4" fill="var(--na-window-lit)" fillOpacity="0.8" />
+              <rect x="401" y="74" width="9" height="4" fill="var(--na-window-lit)" fillOpacity="0.6" />
             </motion.g>
 
             {/* 8. Flagship Spire Skyscraper */}
@@ -321,22 +321,22 @@ export function LoginView({ onAuthenticated }) {
               transition={{ delay: 0.66, duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
               style={{ originY: '128px' }}
             >
-              <line x1="484" y1="6" x2="484" y2="18" stroke="#FFF2B8" strokeWidth="1.6" />
+              <line x1="484" y1="6" x2="484" y2="18" stroke="var(--na-arc-highlight)" strokeWidth="1.6" />
               <motion.circle
                 cx="484"
                 cy="6"
                 r="2.5"
-                fill="#FFF2B8"
+                fill="var(--na-arc-highlight)"
                 animate={{ opacity: [0.4, 1, 0.4], scale: [0.9, 1.25, 0.9] }}
                 transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut' }}
               />
-              <path d="M462 128V30L484 18L506 30V128Z" stroke="#FFF2B8" strokeOpacity="0.95" fill="url(#naBldgFill)" />
-              <rect x="472" y="38" width="9" height="4" fill="#FFF2B8" fillOpacity="0.85" />
-              <rect x="487" y="38" width="9" height="4" fill="#E2B055" fillOpacity="0.6" />
-              <rect x="472" y="50" width="9" height="4" fill="#E2B055" fillOpacity="0.55" />
-              <rect x="487" y="50" width="9" height="4" fill="#FFF2B8" fillOpacity="0.9" />
-              <rect x="472" y="62" width="9" height="4" fill="#FFF2B8" fillOpacity="0.7" />
-              <rect x="487" y="62" width="9" height="4" fill="#E2B055" fillOpacity="0.5" />
+              <path d="M462 128V30L484 18L506 30V128Z" stroke="var(--na-arc-highlight)" strokeOpacity="0.95" fill="url(#naBldgFill)" />
+              <rect x="472" y="38" width="9" height="4" fill="var(--na-window-lit)" fillOpacity="0.85" />
+              <rect x="487" y="38" width="9" height="4" fill="var(--na-gold)" fillOpacity="0.6" />
+              <rect x="472" y="50" width="9" height="4" fill="var(--na-gold)" fillOpacity="0.55" />
+              <rect x="487" y="50" width="9" height="4" fill="var(--na-window-lit)" fillOpacity="0.9" />
+              <rect x="472" y="62" width="9" height="4" fill="var(--na-window-lit)" fillOpacity="0.7" />
+              <rect x="487" y="62" width="9" height="4" fill="var(--na-gold)" fillOpacity="0.5" />
             </motion.g>
 
             {/* Animated Golden Growth Curve */}
@@ -361,7 +361,7 @@ export function LoginView({ onAuthenticated }) {
                 cx={node.cx}
                 cy={node.cy}
                 r={node.r}
-                fill="#FFF2B8"
+                fill="var(--na-arc-highlight)"
                 initial={{ scale: 0, opacity: 0 }}
                 animate={{ scale: [1, 1.3, 1], opacity: [0.75, 1, 0.75] }}
                 transition={{
@@ -378,10 +378,10 @@ export function LoginView({ onAuthenticated }) {
             <line x1="10" y1="128" x2="550" y2="128" stroke="url(#naHorizonGlow)" strokeWidth="2" />
           </svg>
 
-          <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-medium tracking-[0.26em] text-slate-400 uppercase">
-            <TrendingUp className="h-3.5 w-3.5 text-[#E2B055]" aria-hidden="true" />
+          <div className="mt-2 flex items-center justify-center gap-2 text-[11px] font-medium tracking-[0.26em] text-[var(--na-muted)] uppercase">
+            <TrendingUp className="h-3.5 w-3.5 text-[var(--na-gold)]" aria-hidden="true" />
             <span>
-              From a single location to a <span className="text-[#FFF2B8]">whole city</span>.
+              From a single location to a <span className="font-semibold text-[var(--na-gold-bright)]">whole city</span>.
             </span>
           </div>
         </div>
