@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { authRouter } from '../modules/auth/auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { workspacesRouter } from '../modules/workspaces/workspaces.routes.js';
 import { dataVaultRouter } from '../modules/data-vault/data-vault.routes.js';
@@ -7,6 +8,9 @@ export const v1Router = Router();
 
 // Mount health routes under /api/v1/health
 v1Router.use('/health', healthRouter);
+
+// Mount authentication & session routes under /api/v1/auth
+v1Router.use('/auth', authRouter);
 
 // Mount workspace authorization & management routes under /api/v1/workspaces
 v1Router.use('/workspaces', workspacesRouter);
