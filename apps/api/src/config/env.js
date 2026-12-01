@@ -16,6 +16,9 @@ const envSchema = z.object({
   PORT: z.coerce.number().default(5050),
   HOST: z.string().default('0.0.0.0'),
   DATABASE_URL: z.string().default('postgresql://postgres:postgres@localhost:5432/northactive_dev?schema=public'),
+  APP_DATABASE_URL: z
+    .string()
+    .default('postgresql://northactive_app:northactive_app_secure@localhost:5432/northactive_dev?schema=public'),
   REDIS_URL: z.string().default('redis://localhost:6379'),
   SESSION_SECRET: z.string().default('northactive_dev_session_secret')
 });
