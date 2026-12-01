@@ -120,7 +120,7 @@ export function AiAssistantPanel({ ctx }) {
         <button
           type="submit"
           disabled={loading || !question.trim()}
-          className="min-h-[40px] rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          className="min-h-[40px] rounded-lg bg-gradient-to-r from-[#E6BD6A] to-[#C28A2E] px-5 py-2 text-sm font-bold text-[#050A14] hover:brightness-110 disabled:opacity-50"
         >
           {loading ? 'Analyzing...' : 'Ask AI'}
         </button>

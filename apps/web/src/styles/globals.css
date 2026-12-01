@@ -4,13 +4,28 @@
 
 :root {
   color-scheme: dark;
+  --na-bg: #050a14;
+  --na-surface: #0a1222;
+  --na-surface-elevated: #0f192d;
+  --na-ivory: #f8f4ea;
+  --na-gold: #e2b055;
+  --na-gold-bright: #f6d992;
+  --na-border: rgba(226, 176, 85, 0.16);
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #020617;
-  color: #f8fafc;
+  background-color: var(--na-bg);
+  color: var(--na-ivory);
+}
+
+/* Subtle architectural grid inspired by NORTHACTIVE brand direction */
+.na-arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(226, 176, 85, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(226, 176, 85, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
@@ -26,7 +41,7 @@ body {
 }
 
 :where(a:any-link, button, input, select, textarea):focus-visible {
-  outline: 2px solid #38bdf8;
+  outline: 2px solid #e2b055;
   outline-offset: 2px;
 }
 
@@ -48,7 +63,7 @@ body {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  background-color: #0f172a;
+  background-color: #0b1426;
 }
 
 @container (width < 600px) {
@@ -67,15 +82,15 @@ body {
 
   .na-table tr {
     margin-block-end: 0.75rem;
-    border: 1px solid #1e293b;
+    border: 1px solid rgba(226, 176, 85, 0.18);
     border-radius: 0.5rem;
     padding: 0.5rem 0.75rem;
-    background-color: rgba(15, 23, 42, 0.7);
+    background-color: rgba(10, 18, 34, 0.85);
   }
 
   .na-table td[data-label]::before {
     content: attr(data-label) ": ";
     font-weight: 600;
-    color: #94a3b8;
+    color: #e2b055;
   }
 }

@@ -91,30 +91,30 @@ export function AnalyticsDashboard({ ctx }) {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
           <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Vault Files</div>
-          <div className="mt-2 text-2xl font-bold text-white">{overview.totalFiles}</div>
+          <div className="mt-2 text-2xl font-bold text-[#F8F4EA]">{overview.totalFiles}</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
           <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Completed Jobs</div>
           <div className="mt-2 text-2xl font-bold text-emerald-400">
             {overview.completedJobs} / {overview.totalImportJobs}
           </div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
           <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Analyzed Records</div>
-          <div className="mt-2 text-2xl font-bold text-sky-400">{overview.totalRecords}</div>
+          <div className="mt-2 text-2xl font-bold text-[#F6D992]">{overview.totalRecords}</div>
         </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
           <div className="text-xs font-medium uppercase tracking-wider text-slate-400">Total Value</div>
-          <div className="mt-2 text-2xl font-bold text-white">{totalAmount.toLocaleString()}</div>
+          <div className="mt-2 text-2xl font-bold text-[#E2B055]">{totalAmount.toLocaleString()}</div>
         </div>
       </div>
 
       {/* Timeseries Chart + Top Categories */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 lg:col-span-2">
-          <h3 className="text-sm font-semibold text-white">Daily Value Timeseries</h3>
+        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4 lg:col-span-2">
+          <h3 className="text-sm font-semibold text-[#F8F4EA]">Daily Value Timeseries</h3>
           {loading ? (
             <p className="mt-6 text-sm text-slate-400">Loading chart...</p>
           ) : timeseries.length === 0 ? (
@@ -128,14 +128,20 @@ export function AnalyticsDashboard({ ctx }) {
                 className="h-44 w-full"
               >
                 <title>Daily Value Timeseries</title>
+                <defs>
+                  <linearGradient id="naBarGold" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#F6D992" />
+                    <stop offset="100%" stopColor="#B88228" />
+                  </linearGradient>
+                </defs>
                 {timeseries.map((point, idx) => {
                   const barHeight = Math.max(8, Math.round((point.totalAmount / maxSeriesAmount) * 120));
                   const x = idx * 56 + 16;
                   const y = 140 - barHeight;
                   return (
                     <g key={point.date}>
-                      <rect x={x} y={y} width="32" height={barHeight} rx="4" fill="#0284c7" />
-                      <text x={x + 16} y={y - 6} textAnchor="middle" fill="#cbd5e1" fontSize="10">
+                      <rect x={x} y={y} width="32" height={barHeight} rx="4" fill="url(#naBarGold)" />
+                      <text x={x + 16} y={y - 6} textAnchor="middle" fill="#F8F4EA" fontSize="10">
                         {point.totalAmount}
                       </text>
                       <text x={x + 16} y={162} textAnchor="middle" fill="#94a3b8" fontSize="9">
@@ -149,8 +155,8 @@ export function AnalyticsDashboard({ ctx }) {
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-          <h3 className="text-sm font-semibold text-white">Top Categories</h3>
+        <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
+          <h3 className="text-sm font-semibold text-[#F8F4EA]">Top Categories</h3>
           {(summary?.topCategories || []).length === 0 ? (
             <p className="mt-4 text-sm text-slate-400">No categories yet.</p>
           ) : (
@@ -158,10 +164,10 @@ export function AnalyticsDashboard({ ctx }) {
               {summary.topCategories.map((cat) => (
                 <li
                   key={cat.category}
-                  className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-sm"
+                  className="flex items-center justify-between rounded-lg border border-[#E2B055]/15 bg-[#050A14]/80 px-3 py-2 text-sm"
                 >
-                  <span className="truncate font-medium text-slate-200">{cat.category}</span>
-                  <span className="text-sky-400 font-semibold">{cat.totalAmount.toLocaleString()}</span>
+                  <span className="truncate font-medium text-[#F8F4EA]">{cat.category}</span>
+                  <span className="font-semibold text-[#E2B055]">{cat.totalAmount.toLocaleString()}</span>
                 </li>
               ))}
             </ul>
@@ -170,7 +176,7 @@ export function AnalyticsDashboard({ ctx }) {
       </div>
 
       {/* Responsive Normalized Records Table */}
-      <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
+      <div className="rounded-xl border border-[#E2B055]/20 bg-[#0A1222]/85 p-4">
         <div
           tabIndex={0}
           role="region"

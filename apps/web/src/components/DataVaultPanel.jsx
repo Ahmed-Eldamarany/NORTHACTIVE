@@ -100,7 +100,7 @@ export function DataVaultPanel({ ctx }) {
         <button
           type="submit"
           disabled={uploading}
-          className="min-h-[38px] rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
+          className="min-h-[38px] rounded-lg bg-gradient-to-r from-[#E6BD6A] to-[#C28A2E] px-4 py-2 text-sm font-bold text-[#050A14] hover:brightness-110 disabled:opacity-50"
         >
           {uploading ? 'Uploading...' : 'Upload & Ingest'}
         </button>
