@@ -13,6 +13,53 @@ function sha256Hex(input) {
   return crypto.createHash('sha256').update(input).digest('hex');
 }
 
+function toFiniteNumber(val) {
+  if (val === undefined || val === null || val === '') return null;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : null;
+}
+
+function extractNormalizedMetrics(rowData) {
+  const rawDate = rowData.date ?? rowData.order_date ?? rowData.created_at ?? null;
+  let recordDate = null;
+  if (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawDate.trim())) {
+    recordDate = rawDate.trim().slice(0, 10);
+  }
+
+  const categoryRaw =
+    rowData.category ?? rowData.sku ?? rowData.product ?? rowData.branch ?? rowData.name ?? null;
+  const category = categoryRaw !== null && categoryRaw !== '' ? String(categoryRaw).slice(0, 255) : null;
+
+  const metricQuantity = toFiniteNumber(rowData.qty ?? rowData.quantity ?? rowData.stock);
+  const metricAmount = toFiniteNumber(
+    rowData.total ?? rowData.amount ?? rowData.revenue ?? rowData.price
+  );
+
+  return { recordDate, category, metricQuantity, metricAmount };
+}
+
+async function insertNormalizedRecord(client, { workspaceId, jobId, fileRecordId, domain, rowIndex, rowData }) {
+  const { recordDate, category, metricQuantity, metricAmount } = extractNormalizedMetrics(rowData);
+  await client.query(
+    `INSERT INTO "public"."ingested_records"
+      (workspace_id, import_job_id, file_record_id, domain, row_index, record_date, category, metric_quantity, metric_amount, payload)
+     VALUES
+      ($1::uuid, $2::uuid, $3::uuid, $4::"import_domain", $5::integer, COALESCE($6::date, CURRENT_DATE), $7::varchar, $8::numeric, $9::numeric, $10::jsonb)`,
+    [
+      workspaceId,
+      jobId,
+      fileRecordId,
+      domain,
+      rowIndex,
+      recordDate,
+      category,
+      metricQuantity,
+      metricAmount,
+      JSON.stringify(rowData)
+    ]
+  );
+}
+
 /**
  * Processes a Data Vault file ingestion job using PostgreSQL's
  * claim_worker_job / effective_worker_workspace_id() / complete_worker_job
@@ -69,6 +116,14 @@ export async function processIngestionJob(job) {
           const check = validateDomainRow(domain, row.data);
           if (check.valid) {
             successfulRows++;
+            await insertNormalizedRecord(client, {
+              workspaceId,
+              jobId,
+              fileRecordId,
+              domain,
+              rowIndex: row.rowNumber,
+              rowData: row.data
+            });
           } else {
             failedRows++;
             await client.query(
@@ -92,9 +147,18 @@ export async function processIngestionJob(job) {
         const items = Array.isArray(parsed) ? parsed : [parsed];
         totalRows = items.length;
         for (let i = 0; i < items.length; i++) {
-          const check = validateDomainRow(domain, items[i] || {});
+          const itemData = items[i] || {};
+          const check = validateDomainRow(domain, itemData);
           if (check.valid) {
             successfulRows++;
+            await insertNormalizedRecord(client, {
+              workspaceId,
+              jobId,
+              fileRecordId,
+              domain,
+              rowIndex: i + 1,
+              rowData: itemData
+            });
           } else {
             failedRows++;
             await client.query(

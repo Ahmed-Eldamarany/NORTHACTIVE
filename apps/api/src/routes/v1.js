@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { analyticsRouter } from '../modules/analytics/analytics.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { workspacesRouter } from '../modules/workspaces/workspaces.routes.js';
@@ -17,6 +18,9 @@ v1Router.use('/workspaces', workspacesRouter);
 
 // Mount Data Vault & File Ingestion routes under /api/v1/data-vault
 v1Router.use('/data-vault', dataVaultRouter);
+
+// Mount Normalized Analytics & Dashboard routes under /api/v1/analytics
+v1Router.use('/analytics', analyticsRouter);
 
 // Root /api/v1 info
 v1Router.get('/', (_req, res) => {
