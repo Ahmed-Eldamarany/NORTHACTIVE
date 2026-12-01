@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { aiRouter } from '../modules/ai/ai.routes.js';
 import { analyticsRouter } from '../modules/analytics/analytics.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
@@ -21,6 +22,9 @@ v1Router.use('/data-vault', dataVaultRouter);
 
 // Mount Normalized Analytics & Dashboard routes under /api/v1/analytics
 v1Router.use('/analytics', analyticsRouter);
+
+// Mount AI Assistant routes under /api/v1/ai
+v1Router.use('/ai', aiRouter);
 
 // Root /api/v1 info
 v1Router.get('/', (_req, res) => {

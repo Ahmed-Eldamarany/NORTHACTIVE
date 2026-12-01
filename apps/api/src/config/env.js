@@ -25,7 +25,8 @@ const envSchema = z.object({
   S3_ACCESS_KEY: z.string().default('minioadmin'),
   S3_SECRET_KEY: z.string().default('minioadmin'),
   S3_BUCKET: z.string().default('northactive-data-vault'),
-  S3_REGION: z.string().default('us-east-1')
+  S3_REGION: z.string().default('us-east-1'),
+  GEMINI_API_KEY: z.string().optional()
 });
 
 const parsed = envSchema.safeParse(process.env);
