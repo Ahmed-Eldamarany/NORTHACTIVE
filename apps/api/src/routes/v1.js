@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { aiRouter } from '../modules/ai/ai.routes.js';
 import { analyticsRouter } from '../modules/analytics/analytics.routes.js';
+import { auditRouter } from '../modules/audit/audit.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
 import { branchesRouter } from '../modules/branches/branches.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
+import { teamRouter } from '../modules/team/team.routes.js';
 import { workspacesRouter } from '../modules/workspaces/workspaces.routes.js';
 import { dataVaultRouter } from '../modules/data-vault/data-vault.routes.js';
 
@@ -29,6 +31,12 @@ v1Router.use('/analytics', analyticsRouter);
 
 // Mount AI Assistant routes under /api/v1/ai
 v1Router.use('/ai', aiRouter);
+
+// Mount Team Management routes under /api/v1/team
+v1Router.use('/team', teamRouter);
+
+// Mount Audit Trail routes under /api/v1/audit-logs
+v1Router.use('/audit-logs', auditRouter);
 
 // Root /api/v1 info
 v1Router.get('/', (_req, res) => {

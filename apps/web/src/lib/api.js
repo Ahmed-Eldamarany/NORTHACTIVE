@@ -76,5 +76,16 @@ export const api = {
       ...ctx,
       method: 'POST',
       body: { question, ...(domain ? { domain } : {}) }
-    })
+    }),
+
+  listTeamMembers: (ctx) => request('/team/members', ctx),
+  listRoles: (ctx) => request('/team/roles', ctx),
+  addTeamMember: (ctx, body) =>
+    request('/team/members', { ...ctx, method: 'POST', body }),
+  updateMemberRole: (ctx, memberId, roleSlug) =>
+    request(`/team/members/${memberId}/role`, { ...ctx, method: 'PATCH', body: { roleSlug } }),
+  removeTeamMember: (ctx, memberId) =>
+    request(`/team/members/${memberId}`, { ...ctx, method: 'DELETE' }),
+  listAuditLogs: (ctx, limit = 30) =>
+    request(`/audit-logs?limit=${limit}`, ctx)
 };
