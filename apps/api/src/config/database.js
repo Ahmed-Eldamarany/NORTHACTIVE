@@ -55,15 +55,18 @@ export function getAppPrismaClient() {
  */
 export async function runInTenantContext({ sessionTokenHash, orgId, workspaceId = null }, fn) {
   const appPrisma = getAppPrismaClient();
-  return appPrisma.$transaction(async (tx) => {
-    await tx.$executeRaw`
-      SELECT
-        set_config('app.session_credential', ${sessionTokenHash}, true),
-        set_config('app.requested_org_id', ${orgId}, true),
-        set_config('app.requested_workspace_id', ${workspaceId ?? ''}, true)
-    `;
-    return fn(tx);
-  });
+  return appPrisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`
+        SELECT
+          set_config('app.session_credential', ${sessionTokenHash}, true),
+          set_config('app.requested_org_id', ${orgId}, true),
+          set_config('app.requested_workspace_id', ${workspaceId ?? ''}, true)
+      `;
+      return fn(tx);
+    },
+    { maxWait: 10000, timeout: 15000 }
+  );
 }
 
 /**
