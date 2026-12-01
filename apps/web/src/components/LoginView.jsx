@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight,
   BarChart3,
@@ -11,6 +11,8 @@ import {
   Loader2,
   Lock,
   Mail,
+  Pause,
+  Play,
   ShieldCheck,
   Sparkles,
   TrendingUp
@@ -19,24 +21,63 @@ import { api } from '../lib/api.js';
 import { BrandLogo } from './BrandLogo.jsx';
 
 const PILLARS = [
-  { label: 'Connect', icon: Link2 },
-  { label: 'Collect', icon: Database },
-  { label: 'Understand', icon: BarChart3 },
-  { label: 'Operate', icon: Building2 },
-  { label: 'Decide', icon: Sparkles }
+  {
+    label: 'Connect',
+    icon: Link2,
+    detail: 'Link existing ERPs, POS, and branch spreadsheets seamlessly.'
+  },
+  {
+    label: 'Collect',
+    icon: Database,
+    detail: 'Ingest Excel, CSV, PDF, and invoices into an isolated Data Vault.'
+  },
+  {
+    label: 'Understand',
+    icon: BarChart3,
+    detail: 'Normalize raw files into real-time KPIs and executive charts.'
+  },
+  {
+    label: 'Operate',
+    icon: Building2,
+    detail: 'Manage branches, inventory, sales, and teams in one OS.'
+  },
+  {
+    label: 'Decide',
+    icon: Sparkles,
+    detail: 'Ask NORTHACTIVE AI in Arabic or English for instant answers.'
+  }
 ];
 
-const DEMO_ORG_ID = 'f2cec3d3-8f9d-4259-95ea-0a8178b88588';
+const SKYLINE_TOWERS = [
+  { x: 34, y: 96, w: 24, h: 20, delay: 0.15 },
+  { x: 86, y: 88, w: 28, h: 28, delay: 0.22 },
+  { x: 148, y: 80, w: 30, h: 36, delay: 0.29 },
+  { x: 210, y: 74, w: 32, h: 42, delay: 0.36 },
+  { x: 284, y: 64, w: 34, h: 52, delay: 0.43 },
+  { x: 348, y: 50, w: 38, h: 66, delay: 0.5 },
+  { x: 414, y: 34, w: 40, h: 82, delay: 0.57 },
+  { x: 480, y: 20, w: 40, h: 96, delay: 0.64 }
+];
+
 const DEMO_EMAIL = 'admin@northactive.internal';
 const DEMO_PASS = 'Northactive!2026';
 
 export function LoginView({ onAuthenticated }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [orgId, setOrgId] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [activePillar, setActivePillar] = useState(0);
+  const [autoPlay, setAutoPlay] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!autoPlay) return;
+    const timer = setInterval(() => {
+      setActivePillar((prev) => (prev + 1) % PILLARS.length);
+    }, 3600);
+    return () => clearInterval(timer);
+  }, [autoPlay]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -44,11 +85,16 @@ export function LoginView({ onAuthenticated }) {
     setSubmitting(true);
     try {
       const auth = await api.login(email.trim(), password);
-      const workspaces = await api.listWorkspaces(auth.accessToken, orgId.trim());
+      const primaryOrgId = auth.organizations?.[0]?.id;
+      if (!primaryOrgId) {
+        throw new Error('No active organization is linked to this account.');
+      }
+      const workspaces = await api.listWorkspaces(auth.accessToken, primaryOrgId);
       onAuthenticated({
         token: auth.accessToken,
         user: auth.user,
-        orgId: orgId.trim(),
+        orgId: primaryOrgId,
+        orgName: auth.organizations[0].name,
         workspaces
       });
     } catch (err) {
@@ -59,26 +105,27 @@ export function LoginView({ onAuthenticated }) {
   }
 
   function fillDemoCredentials() {
-    setOrgId(DEMO_ORG_ID);
     setEmail(DEMO_EMAIL);
     setPassword(DEMO_PASS);
     setError('');
   }
+
+  const currentPillar = PILLARS[activePillar];
 
   return (
     <div className="grid w-full items-center gap-8 lg:grid-cols-12 lg:gap-10">
       {/* Left: Luxury Brand Showcase */}
       <motion.section
         aria-label="Platform Overview"
-        initial={{ opacity: 0, y: 18 }}
+        initial={{ opacity: 0, y: 22 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className="na-glass-card relative overflow-hidden rounded-3xl p-8 sm:p-10 lg:col-span-7"
       >
-        {/* Subtle warm ambient corner glow */}
+        {/* Breathing warm champagne-gold ambient orb */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[#E2B055]/10 blur-3xl"
+          className="na-ambient-orb pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-[#E2B055]/15 blur-3xl"
         />
 
         {/* Top Eyebrow */}
@@ -87,150 +134,184 @@ export function LoginView({ onAuthenticated }) {
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             <span>01 / NORTHACTIVE PLATFORM</span>
           </div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
             <span>Core OS Active</span>
           </div>
         </div>
 
-        {/* Monogram + Wordmark */}
-        <div className="mt-8">
-          <BrandLogo size={50} showWordmark={false} />
-          <h1 className="mt-5 text-3xl font-extrabold tracking-[0.07em] sm:text-5xl">
+        {/* Sculpted N Monogram + Wordmark */}
+        <div className="mt-7">
+          <BrandLogo size={54} showWordmark={false} animated />
+          <motion.h1
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.12, duration: 0.45 }}
+            className="mt-5 text-3xl font-extrabold tracking-[0.08em] sm:text-5xl"
+          >
             <span className="text-[#F8F4EA]">NORTH</span>
-            <span className="bg-gradient-to-r from-[#FAEAAC] via-[#E2B055] to-[#C88D2B] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#FFF2B8] via-[#E4B257] to-[#C0882B] bg-clip-text text-transparent">
               ACTIVE
             </span>
-          </h1>
+          </motion.h1>
           <p className="mt-3 max-w-xl text-base leading-relaxed text-slate-300">
             A Unified Business Operations &amp; AI Platform for Every Business — turning fragmented
             spreadsheets, documents, and branch data into executive intelligence.
           </p>
-          <div className="mt-4 h-0.5 w-16 rounded-full bg-gradient-to-r from-[#FAEAAC] to-[#B88024]" />
+          <motion.div
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={{ delay: 0.25, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            style={{ originX: 0 }}
+            className="mt-4 h-0.5 w-16 rounded-full bg-gradient-to-r from-[#FFF2B8] to-[#B88024]"
+          />
         </div>
 
-        {/* 5 Operational Pillars */}
-        <div className="mt-6 flex flex-wrap gap-2">
-          {PILLARS.map((pillar, idx) => {
-            const Icon = pillar.icon;
-            return (
-              <motion.div
-                key={pillar.label}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.15 + idx * 0.06, duration: 0.35 }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2B055]/20 bg-[#050A14]/75 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-[#E2B055]/50 hover:text-[#FAEAAC]"
-              >
-                <Icon className="h-3.5 w-3.5 text-[#E2B055]" aria-hidden="true" />
-                <span>{pillar.label}</span>
-              </motion.div>
-            );
-          })}
+        {/* Interactive 5 Operational Pillars with Pause/Play control */}
+        <div className="mt-6 space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {PILLARS.map((pillar, idx) => {
+              const Icon = pillar.icon;
+              const isSelected = idx === activePillar;
+              return (
+                <motion.button
+                  key={pillar.label}
+                  type="button"
+                  onClick={() => {
+                    setActivePillar(idx);
+                    setAutoPlay(false);
+                  }}
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.97 }}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    isSelected
+                      ? 'border-[#E2B055] bg-[#E2B055]/15 text-[#FFF2B8] shadow-[0_0_16px_-4px_rgba(226,176,85,0.45)]'
+                      : 'border-[#E2B055]/20 bg-[#050A14]/75 text-slate-300 hover:border-[#E2B055]/45 hover:text-[#F8F4EA]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5 text-[#E2B055]" aria-hidden="true" />
+                  <span>{pillar.label}</span>
+                </motion.button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setAutoPlay((p) => !p)}
+              aria-label={autoPlay ? 'Pause pillar showcase' : 'Play pillar showcase'}
+              className="ml-auto inline-flex items-center gap-1 rounded-lg border border-slate-700/70 bg-[#050A14]/60 px-2 py-1 text-[11px] text-slate-400 transition hover:border-[#E2B055]/40 hover:text-[#FAEAAC]"
+            >
+              {autoPlay ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+              <span>{autoPlay ? 'Pause' : 'Play'}</span>
+            </button>
+          </div>
+
+          <AnimatePresence mode="wait">
+            <motion.p
+              key={currentPillar.label}
+              initial={{ opacity: 0, x: 8 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -8 }}
+              transition={{ duration: 0.25 }}
+              className="min-h-[22px] text-xs text-[#FAEAAC]/90"
+            >
+              {currentPillar.detail}
+            </motion.p>
+          </AnimatePresence>
         </div>
 
-        {/* Animated Golden Trajectory & Lit Architectural Skyline */}
-        <div className="mt-8">
+        {/* Animated Rising Architectural Skyline & Golden Growth Arc */}
+        <div className="mt-6">
           <svg viewBox="0 0 560 132" fill="none" aria-hidden="true" className="w-full">
             <defs>
               <linearGradient id="naHorizon" x1="0" y1="118" x2="560" y2="118" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#E2B055" stopOpacity="0.04" />
-                <stop offset="50%" stopColor="#FAEAAC" stopOpacity="0.95" />
+                <stop offset="50%" stopColor="#FFF2B8" stopOpacity="0.95" />
                 <stop offset="100%" stopColor="#E2B055" stopOpacity="0.08" />
               </linearGradient>
               <linearGradient id="naArc" x1="35" y1="98" x2="515" y2="16" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="#E2B055" stopOpacity="0.2" />
-                <stop offset="65%" stopColor="#FAEAAC" stopOpacity="0.95" />
+                <stop offset="65%" stopColor="#FFF2B8" stopOpacity="0.95" />
                 <stop offset="100%" stopColor="#E2B055" stopOpacity="0.55" />
               </linearGradient>
               <linearGradient id="naTowerFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#132240" />
+                <stop offset="0%" stopColor="#152647" />
                 <stop offset="100%" stopColor="#070E1C" />
               </linearGradient>
             </defs>
+
+            {/* Animated Rising Towers */}
+            {SKYLINE_TOWERS.map((t, i) => (
+              <motion.g
+                key={t.x}
+                initial={{ scaleY: 0, opacity: 0 }}
+                animate={{ scaleY: 1, opacity: 1 }}
+                transition={{ delay: t.delay, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                style={{ originX: '50%', originY: '116px' }}
+              >
+                <rect
+                  x={t.x}
+                  y={t.y}
+                  width={t.w}
+                  height={t.h}
+                  rx="1.5"
+                  stroke={i >= 6 ? '#FAEAAC' : '#E2B055'}
+                  strokeOpacity={0.55 + i * 0.05}
+                  fill="url(#naTowerFill)"
+                />
+                <rect x={t.x + 7} y={t.y + 8} width="6" height="4" fill="#FFF2B8" fillOpacity="0.65" />
+                {t.h > 40 && (
+                  <rect x={t.x + 18} y={t.y + 18} width="6" height="4" fill="#E2B055" fillOpacity="0.45" />
+                )}
+              </motion.g>
+            ))}
 
             {/* Animated Golden Growth Curve */}
             <motion.path
               d="M32 96 Q 265 74 515 16"
               stroke="url(#naArc)"
-              strokeWidth="2"
+              strokeWidth="2.2"
               strokeLinecap="round"
-              initial={{ pathLength: 0, opacity: 0.3 }}
+              initial={{ pathLength: 0, opacity: 0.25 }}
               animate={{ pathLength: 1, opacity: 1 }}
-              transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ delay: 0.3, duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
             />
 
-            {/* Milestone Glowing Nodes */}
             {[
-              { cx: 155, cy: 81, r: 3, delay: 0.45 },
-              { cx: 295, cy: 61, r: 3.5, delay: 0.65 },
-              { cx: 430, cy: 34, r: 4, delay: 0.85 }
+              { cx: 155, cy: 81, r: 3, delay: 0.6 },
+              { cx: 295, cy: 61, r: 3.5, delay: 0.8 },
+              { cx: 430, cy: 34, r: 4, delay: 1.0 }
             ].map((node) => (
               <motion.circle
                 key={node.cx}
                 cx={node.cx}
                 cy={node.cy}
                 r={node.r}
-                fill="#FAEAAC"
+                fill="#FFF2B8"
                 initial={{ scale: 0, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
-                transition={{ delay: node.delay, duration: 0.35 }}
+                transition={{ delay: node.delay, type: 'spring', stiffness: 260, damping: 16 }}
               />
             ))}
 
-            {/* Architectural Skyline (Shop -> Clinic -> Restaurant -> Factory -> Enterprise Towers) */}
-            <rect x="34" y="96" width="24" height="20" rx="1.5" stroke="#E2B055" strokeOpacity="0.55" fill="url(#naTowerFill)" />
-            <rect x="41" y="102" width="10" height="5" fill="#E2B055" fillOpacity="0.45" />
-
-            <rect x="86" y="88" width="28" height="28" rx="1.5" stroke="#E2B055" strokeOpacity="0.6" fill="url(#naTowerFill)" />
-            <path d="M98 94H102M100 92V96" stroke="#FAEAAC" strokeWidth="1.4" />
-
-            <rect x="148" y="80" width="30" height="36" rx="1.5" stroke="#E2B055" strokeOpacity="0.65" fill="url(#naTowerFill)" />
-            <rect x="155" y="87" width="6" height="5" fill="#FAEAAC" fillOpacity="0.55" />
-            <rect x="165" y="87" width="6" height="5" fill="#E2B055" fillOpacity="0.35" />
-
-            <path d="M210 116V82L226 73V82L242 73V116Z" stroke="#E2B055" strokeOpacity="0.7" fill="url(#naTowerFill)" />
-            <rect x="218" y="92" width="16" height="6" fill="#E2B055" fillOpacity="0.4" />
-
-            <rect x="284" y="64" width="34" height="52" rx="1.5" stroke="#E2B055" strokeOpacity="0.75" fill="url(#naTowerFill)" />
-            <rect x="292" y="72" width="6" height="4" fill="#FAEAAC" fillOpacity="0.65" />
-            <rect x="304" y="72" width="6" height="4" fill="#E2B055" fillOpacity="0.4" />
-            <rect x="292" y="82" width="6" height="4" fill="#E2B055" fillOpacity="0.35" />
-
-            <rect x="348" y="50" width="38" height="66" rx="1.5" stroke="#E2B055" strokeOpacity="0.82" fill="url(#naTowerFill)" />
-            <rect x="356" y="60" width="7" height="4" fill="#FAEAAC" fillOpacity="0.7" />
-            <rect x="370" y="60" width="7" height="4" fill="#FAEAAC" fillOpacity="0.5" />
-            <rect x="356" y="72" width="7" height="4" fill="#E2B055" fillOpacity="0.4" />
-
-            <rect x="414" y="34" width="40" height="82" rx="1.5" stroke="#FAEAAC" strokeOpacity="0.85" fill="url(#naTowerFill)" />
-            <rect x="424" y="45" width="7" height="4" fill="#FAEAAC" fillOpacity="0.75" />
-            <rect x="437" y="45" width="7" height="4" fill="#E2B055" fillOpacity="0.55" />
-            <rect x="424" y="57" width="7" height="4" fill="#E2B055" fillOpacity="0.45" />
-
-            <path d="M480 116V24L500 12L520 24V116Z" stroke="#FAEAAC" strokeOpacity="0.95" fill="url(#naTowerFill)" />
-            <line x1="500" y1="4" x2="500" y2="12" stroke="#FAEAAC" strokeWidth="1.5" />
-            <rect x="490" y="32" width="8" height="5" fill="#FAEAAC" fillOpacity="0.8" />
-            <rect x="502" y="32" width="8" height="5" fill="#FAEAAC" fillOpacity="0.55" />
-            <rect x="490" y="44" width="8" height="5" fill="#E2B055" fillOpacity="0.5" />
-
-            {/* Golden Horizon */}
             <line x1="12" y1="116" x2="548" y2="116" stroke="url(#naHorizon)" strokeWidth="1.8" />
           </svg>
 
           <div className="mt-3 flex items-center justify-center gap-2 text-[11px] font-medium tracking-[0.26em] text-slate-400 uppercase">
             <TrendingUp className="h-3.5 w-3.5 text-[#E2B055]" aria-hidden="true" />
             <span>
-              From a single location to a <span className="text-[#FAEAAC]">whole city</span>.
+              From a single location to a <span className="text-[#FFF2B8]">whole city</span>.
             </span>
           </div>
         </div>
       </motion.section>
 
-      {/* Right: Executive Sign-In Card */}
+      {/* Right: Executive Sign-In Card (Email + Password only) */}
       <motion.section
         aria-label="Sign in form"
-        initial={{ opacity: 0, y: 18 }}
+        initial={{ opacity: 0, y: 22 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ delay: 0.12, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
         className="na-glass-card relative rounded-3xl p-7 sm:p-8 lg:col-span-5"
       >
         <div className="flex items-start justify-between gap-3">
@@ -238,55 +319,39 @@ export function LoginView({ onAuthenticated }) {
             <h2 className="text-2xl font-bold tracking-tight text-[#F8F4EA]">Sign in to Workspace</h2>
             <p className="mt-1 text-sm text-slate-400">Beyond Business. Into Intelligence.</p>
           </div>
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             onClick={fillDemoCredentials}
-            className="shrink-0 rounded-lg border border-[#E2B055]/30 bg-[#E2B055]/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#FAEAAC] transition hover:bg-[#E2B055]/20"
+            className="shrink-0 rounded-xl border border-[#E2B055]/35 bg-[#E2B055]/10 px-3 py-1.5 text-[11px] font-semibold text-[#FFF2B8] transition hover:bg-[#E2B055]/20"
           >
             Fill Demo
-          </button>
+          </motion.button>
         </div>
 
-        {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            role="alert"
-            className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-300"
-          >
-            {error}
-          </motion.div>
-        )}
+        <AnimatePresence>
+          {error && (
+            <motion.div
+              initial={{ opacity: 0, y: -6, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -4 }}
+              role="alert"
+              className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-300"
+            >
+              {error}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div>
-            <label htmlFor="login-org-id" className="block text-xs font-semibold tracking-wider text-slate-300 uppercase">
-              Organization ID
-            </label>
-            <div className="relative mt-1.5">
-              <Building2
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#E2B055]/75"
-                aria-hidden="true"
-              />
-              <input
-                id="login-org-id"
-                type="text"
-                required
-                value={orgId}
-                onChange={(e) => setOrgId(e.target.value)}
-                placeholder="00000000-0000-0000-0000-000000000000"
-                className="w-full rounded-xl border border-slate-700/80 bg-[#040812]/90 py-2.5 pl-10 pr-3.5 text-sm text-[#F8F4EA] placeholder-slate-500 transition focus:border-[#E2B055]"
-              />
-            </div>
-          </div>
-
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
           <div>
             <label htmlFor="login-email" className="block text-xs font-semibold tracking-wider text-slate-300 uppercase">
               Work Email
             </label>
             <div className="relative mt-1.5">
               <Mail
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#E2B055]/75"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#E2B055]/80"
                 aria-hidden="true"
               />
               <input
@@ -297,7 +362,7 @@ export function LoginView({ onAuthenticated }) {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@company.com"
-                className="w-full rounded-xl border border-slate-700/80 bg-[#040812]/90 py-2.5 pl-10 pr-3.5 text-sm text-[#F8F4EA] placeholder-slate-500 transition focus:border-[#E2B055]"
+                className="w-full rounded-xl border border-slate-700/80 bg-[#040812]/90 py-3 pl-10 pr-3.5 text-sm text-[#F8F4EA] placeholder-slate-500 transition focus:border-[#E2B055]"
               />
             </div>
           </div>
@@ -308,7 +373,7 @@ export function LoginView({ onAuthenticated }) {
             </label>
             <div className="relative mt-1.5">
               <Lock
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#E2B055]/75"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#E2B055]/80"
                 aria-hidden="true"
               />
               <input
@@ -319,13 +384,13 @@ export function LoginView({ onAuthenticated }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full rounded-xl border border-slate-700/80 bg-[#040812]/90 py-2.5 pl-10 pr-10 text-sm text-[#F8F4EA] placeholder-slate-500 transition focus:border-[#E2B055]"
+                className="w-full rounded-xl border border-slate-700/80 bg-[#040812]/90 py-3 pl-10 pr-10 text-sm text-[#F8F4EA] placeholder-slate-500 transition focus:border-[#E2B055]"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:text-[#FAEAAC]"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition hover:text-[#FFF2B8]"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -335,9 +400,9 @@ export function LoginView({ onAuthenticated }) {
           <motion.button
             type="submit"
             disabled={submitting}
-            whileHover={{ y: -1 }}
-            whileTap={{ scale: 0.99 }}
-            className="na-btn-gold mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold tracking-wide disabled:opacity-50"
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985 }}
+            className="na-btn-gold mt-2 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold tracking-wide disabled:opacity-50"
           >
             {submitting ? (
               <>

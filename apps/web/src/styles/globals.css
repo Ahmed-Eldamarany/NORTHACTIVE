@@ -69,6 +69,21 @@ body {
     transform: translateX(120%);
     transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
   }
+
+  .na-ambient-orb {
+    animation: na-breathe 9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes na-breathe {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate3d(-12px, 10px, 0) scale(1.08);
+  }
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {

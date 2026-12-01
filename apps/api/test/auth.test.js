@@ -84,9 +84,11 @@ describe('Auth & Session Management APIs', () => {
       .post('/api/v1/auth/login')
       .send({ email, password });
     assert.equal(loginRes.status, 200);
-    const { accessToken, user: loggedUser } = loginRes.body.data;
+    const { accessToken, user: loggedUser, organizations } = loginRes.body.data;
     assert.ok(accessToken);
     assert.equal(loggedUser.email, email);
+    assert.ok(Array.isArray(organizations));
+    assert.equal(organizations[0].id, org.id);
 
     const meRes = await request(app)
       .get('/api/v1/auth/me')

@@ -53,6 +53,10 @@ export class AuthService {
       )
     `;
 
+    const orgRows = await appPrisma.$queryRaw`
+      SELECT * FROM "public".auth_get_user_organizations(${user.out_user_id}::uuid)
+    `;
+
     return {
       accessToken: token,
       expiresAt: expiresAt.toISOString(),
@@ -62,7 +66,12 @@ export class AuthService {
         firstName: user.out_first_name,
         lastName: user.out_last_name,
         isSuperadmin: user.out_is_superadmin
-      }
+      },
+      organizations: orgRows.map((o) => ({
+        id: o.out_organization_id,
+        name: o.out_name,
+        slug: o.out_slug
+      }))
     };
   }
 

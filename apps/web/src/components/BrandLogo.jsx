@@ -1,59 +1,77 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 
-export function BrandLogo({ size = 38, showWordmark = true, subtitle = null }) {
+/**
+ * Sleek, architectural sculpted-ribbon "N" monogram with a North-Apex accent.
+ */
+export function BrandLogo({ size = 40, showWordmark = true, subtitle = null, animated = false }) {
+  const SvgWrapper = animated ? motion.svg : 'svg';
+  const wrapperProps = animated
+    ? {
+        whileHover: { scale: 1.05, rotate: 1 },
+        transition: { type: 'spring', stiffness: 320, damping: 20 }
+      }
+    : {};
+
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3.5">
       <div
         className="relative flex shrink-0 items-center justify-center rounded-xl"
         style={{
           width: size,
           height: size,
-          boxShadow: '0 0 24px -4px rgba(226, 176, 85, 0.32)'
+          boxShadow: '0 0 28px -4px rgba(226, 176, 85, 0.38)'
         }}
       >
-        <svg
+        <SvgWrapper
           width={size}
           height={size}
-          viewBox="0 0 40 40"
+          viewBox="0 0 44 44"
           fill="none"
           role="img"
           aria-label="NORTHACTIVE Logo"
+          {...wrapperProps}
         >
           <title>NORTHACTIVE</title>
           <defs>
-            <linearGradient id="naGoldGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#FAEAAC" />
-              <stop offset="45%" stopColor="#E2B055" />
-              <stop offset="100%" stopColor="#B88024" />
+            <linearGradient id="naRibbonGold" x1="6" y1="6" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FFF2B8" />
+              <stop offset="45%" stopColor="#E4B257" />
+              <stop offset="100%" stopColor="#A9701B" />
             </linearGradient>
-            <linearGradient id="naGoldDark" x1="8" y1="8" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#C89337" />
-              <stop offset="100%" stopColor="#7C5312" />
+            <linearGradient id="naRibbonShadow" x1="12" y1="10" x2="32" y2="34" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#C99034" />
+              <stop offset="100%" stopColor="#6D460B" />
+            </linearGradient>
+            <linearGradient id="naFrame" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FAEAAC" stopOpacity="0.65" />
+              <stop offset="100%" stopColor="#9E6A1A" stopOpacity="0.2" />
             </linearGradient>
           </defs>
-          <rect
-            x="1"
-            y="1"
-            width="38"
-            height="38"
-            rx="10"
-            fill="#081020"
-            stroke="url(#naGoldGrad)"
-            strokeOpacity="0.55"
-          />
-          <path
-            d="M10.5 30V11.5C10.5 10.67 11.17 10 12 10H14.5C15.08 10 15.61 10.3 15.9 10.8L24.5 24.6V10H29.5V28.5C29.5 29.33 28.83 30 28 30H25.5C24.92 30 24.39 29.7 24.1 29.2L15.5 15.4V30H10.5Z"
-            fill="url(#naGoldGrad)"
-          />
-          <path d="M15.5 15.4L24.1 29.2L24.5 24.6L15.9 10.8L15.5 15.4Z" fill="url(#naGoldDark)" opacity="0.6" />
-        </svg>
+
+          {/* Deep Obsidian Frame */}
+          <rect x="1.5" y="1.5" width="41" height="41" rx="11" fill="#070E1C" stroke="url(#naFrame)" strokeWidth="1.2" />
+
+          {/* Left Sharp Architectural Pillar */}
+          <path d="M11 33.5V12.5L15.8 9.5V31L11 33.5Z" fill="url(#naRibbonGold)" />
+
+          {/* Right Sharp Architectural Pillar with North-Apex */}
+          <path d="M28.2 34.5V13L33 10.5V31.5L28.2 34.5Z" fill="url(#naRibbonGold)" />
+
+          {/* Sculpted Sweeping Diagonal Ribbon */}
+          <path d="M11 12.5L15.8 9.5L33 31.5L28.2 34.5L11 12.5Z" fill="url(#naRibbonGold)" />
+          <path d="M15.8 18.6L28.2 34.5L28.2 25.4L15.8 9.5V18.6Z" fill="url(#naRibbonShadow)" opacity="0.45" />
+
+          {/* North Star Apex */}
+          <path d="M30.6 5.8L31.4 7.7L33.3 8.5L31.4 9.3L30.6 11.2L29.8 9.3L27.9 8.5L29.8 7.7L30.6 5.8Z" fill="#FFF2B8" />
+        </SvgWrapper>
       </div>
 
       {showWordmark && (
         <div className="leading-tight">
-          <div className="text-base font-bold tracking-[0.16em] uppercase">
+          <div className="text-base font-bold tracking-[0.18em] uppercase">
             <span className="text-[#F8F4EA]">NORTH</span>
-            <span className="bg-gradient-to-r from-[#FAEAAC] via-[#E2B055] to-[#C99133] bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-[#FFF2B8] via-[#E4B257] to-[#C0882B] bg-clip-text text-transparent">
               ACTIVE
             </span>
           </div>
