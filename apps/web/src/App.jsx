@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { BarChart3, Building2, FolderLock, Globe, Layers, LogOut, ShieldCheck, ShoppingBag, Sparkles } from 'lucide-react';
+import { BarChart3, Building2, FolderLock, Globe, Layers, LogOut, ShieldCheck, ShoppingBag, Sparkles, Webhook } from 'lucide-react';
 import { AiAssistantPanel } from './components/AiAssistantPanel.jsx';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard.jsx';
 import { BrandLogo } from './components/BrandLogo.jsx';
 import { CommercePanel } from './components/CommercePanel.jsx';
+import { ConnectPanel } from './components/ConnectPanel.jsx';
 import { DataVaultPanel } from './components/DataVaultPanel.jsx';
 import { LoginView } from './components/LoginView.jsx';
 import { OperationsPanel } from './components/OperationsPanel.jsx';
@@ -17,6 +18,7 @@ const TABS = [
   { id: 'vault', labelEn: 'Data Vault', labelAr: 'خزنة البيانات', icon: FolderLock },
   { id: 'operations', labelEn: 'Operations', labelAr: 'الفروع والتشغيل', icon: Building2 },
   { id: 'commerce', labelEn: 'Commerce', labelAr: 'المبيعات والمخزون', icon: ShoppingBag },
+  { id: 'connect', labelEn: 'Connect', labelAr: 'الربط والتكامل', icon: Webhook },
   { id: 'ai', labelEn: 'AI Assistant', labelAr: 'المساعد الذكي', icon: Sparkles },
   { id: 'team', labelEn: 'Team & Audit', labelAr: 'الفريق والتدقيق', icon: ShieldCheck }
 ];
@@ -203,6 +205,7 @@ export default function App() {
                     />
                   )}
                   {activeTab === 'commerce' && <CommercePanel ctx={tenantCtx} lang={lang} />}
+                  {activeTab === 'connect' && <ConnectPanel tenantCtx={tenantCtx} lang={lang} />}
                   {activeTab === 'ai' && <AiAssistantPanel ctx={tenantCtx} lang={lang} />}
                   {activeTab === 'team' && <TeamAuditPanel ctx={tenantCtx} lang={lang} />}
                 </motion.div>

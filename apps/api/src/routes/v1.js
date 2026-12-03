@@ -5,6 +5,7 @@ import { auditRouter } from '../modules/audit/audit.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
 import { branchesRouter } from '../modules/branches/branches.routes.js';
 import { commerceRouter } from '../modules/commerce/commerce.routes.js';
+import { connectRouter } from '../modules/connect/connect.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { teamRouter } from '../modules/team/team.routes.js';
 import { workspacesRouter } from '../modules/workspaces/workspaces.routes.js';
@@ -26,6 +27,9 @@ v1Router.use('/branches', branchesRouter);
 
 // Mount Inventory, Sales & Branch Transfers routes under /api/v1/commerce
 v1Router.use('/commerce', commerceRouter);
+
+// Mount Connect (Webhooks & External Sync) routes under /api/v1/connect
+v1Router.use('/connect', connectRouter);
 
 // Mount Data Vault & File Ingestion routes under /api/v1/data-vault
 v1Router.use('/data-vault', dataVaultRouter);

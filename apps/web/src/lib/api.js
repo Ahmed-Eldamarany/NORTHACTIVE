@@ -40,6 +40,8 @@ export const api = {
 
   listBranches: (ctx) =>
     request('/branches', ctx),
+  getBranches: (ctx) =>
+    request('/branches', ctx),
   createBranch: (ctx, body) =>
     request('/branches', { ...ctx, method: 'POST', body }),
   updateBranch: (ctx, branchId, body) =>
@@ -102,5 +104,68 @@ export const api = {
   createTransfer: (ctx, body) =>
     request('/commerce/transfers', { ...ctx, method: 'POST', body }),
   completeTransfer: (ctx, transferId) =>
-    request(`/commerce/transfers/${transferId}/complete`, { ...ctx, method: 'POST' })
+    request(`/commerce/transfers/${transferId}/complete`, { ...ctx, method: 'POST' }),
+
+  getConnectConnections: (ctx) => request('/connect/connections', ctx),
+  createConnectConnection: (ctx, payload) =>
+    request('/connect/connections', { ...ctx, method: 'POST', body: payload }),
+  toggleConnectConnection: (ctx, id, payload) =>
+    request(`/connect/connections/${id}`, { ...ctx, method: 'PATCH', body: payload }),
+  deleteConnectConnection: (ctx, id) =>
+    request(`/connect/connections/${id}`, { ...ctx, method: 'DELETE' }),
+  getConnectEvents: (ctx, params = {}) => {
+    const search = new URLSearchParams();
+    if (params.connectionId) search.set('connectionId', params.connectionId);
+    if (params.status) search.set('status', params.status);
+    if (params.limit !== undefined) search.set('limit', String(params.limit));
+    const qs = search.toString();
+    return request(`/connect/events${qs ? `?${qs}` : ''}`, ctx);
+  },
+  replayConnectEvent: (ctx, id) =>
+    request(`/connect/events/${id}/replay`, { ...ctx, method: 'POST' }),
+  sendSignedTestWebhook: async (ingestPath, signingSecret, payload) => {
+    const rawBody = typeof payload === 'string' ? payload : JSON.stringify(payload);
+    const enc = new TextEncoder();
+    const cryptoKey = await window.crypto.subtle.importKey(
+      'raw',
+      enc.encode(signingSecret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign']
+    );
+    const sigBuffer = await window.crypto.subtle.sign('HMAC', cryptoKey, enc.encode(rawBody));
+    const hex = Array.from(new Uint8Array(sigBuffer))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    const targetUrl = /^https?:\/\//i.test(ingestPath)
+      ? ingestPath
+      : /^https?:\/\//i.test(API_BASE)
+        ? new URL(ingestPath.startsWith('/') ? ingestPath : `/${ingestPath}`, API_BASE).toString()
+        : ingestPath;
+
+    const eventId =
+      (typeof payload === 'object' && payload !== null && (payload.externalEventId || payload.id)) ||
+      `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const res = await fetch(targetUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-northactive-signature': `sha256=${hex}`,
+        'x-event-id': String(eventId)
+      },
+      body: rawBody
+    });
+
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const message = body?.error?.message || `Webhook request failed (${res.status})`;
+      const err = new Error(message);
+      err.status = res.status;
+      err.code = body?.error?.code;
+      throw err;
+    }
+    return body?.data ?? body;
+  }
 };
