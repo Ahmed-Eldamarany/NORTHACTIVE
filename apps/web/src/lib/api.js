@@ -28,6 +28,8 @@ async function request(path, { method = 'GET', token, orgId, workspaceId, body, 
 }
 
 export const api = {
+  register: (payload) =>
+    request('/auth/register', { method: 'POST', body: payload }),
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: { email, password } }),
   me: (token) => request('/auth/me', { token }),

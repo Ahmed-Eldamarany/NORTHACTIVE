@@ -61,6 +61,10 @@ const DEMO_PASS = 'Northactive!2026';
 
 export function LoginView({ onAuthenticated, lang = 'en' }) {
   const isAr = lang === 'ar';
+  const [mode, setMode] = useState('login');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [organizationName, setOrganizationName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -83,7 +87,16 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
     setError('');
     setSubmitting(true);
     try {
-      const auth = await api.login(email.trim(), password);
+      const auth =
+        mode === 'register'
+          ? await api.register({
+              firstName: firstName.trim(),
+              lastName: lastName.trim(),
+              organizationName: organizationName.trim() || undefined,
+              email: email.trim(),
+              password
+            })
+          : await api.login(email.trim(), password);
       const primaryOrgId = auth.organizations?.[0]?.id;
       if (!primaryOrgId) {
         throw new Error('No active organization is linked to this account.');
@@ -97,13 +110,14 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
         workspaces
       });
     } catch (err) {
-      setError(err.message || 'Sign in failed');
+      setError(err.message || (mode === 'register' ? 'Sign up failed' : 'Sign in failed'));
     } finally {
       setSubmitting(false);
     }
   }
 
   function fillDemoCredentials() {
+    setMode('login');
     setEmail(DEMO_EMAIL);
     setPassword(DEMO_PASS);
     setError('');
@@ -448,7 +462,13 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-2xl font-bold tracking-tight text-[var(--na-text)]">
-              {isAr ? 'تسجيل الدخول لمساحة العمل' : 'Sign in to Workspace'}
+              {mode === 'register'
+                ? isAr
+                  ? 'إنشاء مساحة عمل جديدة'
+                  : 'Create New Workspace'
+                : isAr
+                  ? 'تسجيل الدخول لمساحة العمل'
+                  : 'Sign in to Workspace'}
             </h2>
             <p className="mt-1 text-sm text-[var(--na-muted)]">
               {isAr ? 'ما وراء إدارة الأعمال.. نحو الذكاء التنفيذي.' : 'Beyond Business. Into Intelligence.'}
@@ -465,6 +485,37 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
           </motion.button>
         </div>
 
+        <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface)] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('login');
+              setError('');
+            }}
+            className={`rounded-lg py-2 text-xs font-semibold transition ${
+              mode === 'login'
+                ? 'bg-[#E2B055] text-[#050A14] shadow-sm'
+                : 'text-[var(--na-muted)] hover:text-[var(--na-text)]'
+            }`}
+          >
+            {isAr ? 'تسجيل الدخول' : 'Sign In'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('register');
+              setError('');
+            }}
+            className={`rounded-lg py-2 text-xs font-semibold transition ${
+              mode === 'register'
+                ? 'bg-[#E2B055] text-[#050A14] shadow-sm'
+                : 'text-[var(--na-muted)] hover:text-[var(--na-text)]'
+            }`}
+          >
+            {isAr ? 'إنشاء حساب' : 'Create Account'}
+          </button>
+        </div>
+
         <AnimatePresence>
           {error && (
             <motion.div
@@ -472,7 +523,7 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -4 }}
               role="alert"
-              className="mt-4 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-500"
+              className="mt-4 break-words [overflow-wrap:anywhere] rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-sm text-rose-500"
             >
               {error}
             </motion.div>
@@ -480,6 +531,53 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
         </AnimatePresence>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {mode === 'register' && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="register-first-name" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
+                    {isAr ? 'الاسم الأول' : 'First Name'}
+                  </label>
+                  <input
+                    id="register-first-name"
+                    type="text"
+                    required
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    placeholder={isAr ? 'أحمد' : 'Ahmed'}
+                    className="na-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm placeholder-slate-400"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="register-last-name" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
+                    {isAr ? 'اسم العائلة' : 'Last Name'}
+                  </label>
+                  <input
+                    id="register-last-name"
+                    type="text"
+                    required
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    placeholder={isAr ? 'الدمراني' : 'Ali'}
+                    className="na-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm placeholder-slate-400"
+                  />
+                </div>
+              </div>
+              <div>
+                <label htmlFor="register-org" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
+                  {isAr ? 'اسم الشركة / النشاط' : 'Organization / Business Name'}
+                </label>
+                <input
+                  id="register-org"
+                  type="text"
+                  value={organizationName}
+                  onChange={(e) => setOrganizationName(e.target.value)}
+                  placeholder={isAr ? 'مثال: شركة النور للتجارة' : 'e.g. Noor Retail Group'}
+                  className="na-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm placeholder-slate-400"
+                />
+              </div>
+            </>
+          )}
           <div>
             <label htmlFor="login-email" className="block text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">
               {isAr ? 'البريد الإلكتروني للعمل' : 'Work Email'}
@@ -548,7 +646,15 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
               </>
             ) : (
               <>
-                <span>{isAr ? 'دخول مساحة العمل' : 'Enter Workspace'}</span>
+                <span>
+                  {mode === 'register'
+                    ? isAr
+                      ? 'إنشاء مساحة العمل'
+                      : 'Create Workspace'
+                    : isAr
+                      ? 'دخول مساحة العمل'
+                      : 'Enter Workspace'}
+                </span>
                 <ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} aria-hidden="true" />
               </>
             )}

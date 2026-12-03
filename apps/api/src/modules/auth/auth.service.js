@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { AppError, HTTP_STATUS } from '@northactive/shared';
-import { getAppPrismaClient } from '../../config/database.js';
-import { verifyPassword } from './password.js';
+import { getAppPrismaClient, getPrismaClient } from '../../config/database.js';
+import { hashPassword, verifyPassword } from './password.js';
 
 const SESSION_TTL_HOURS = 24;
 
@@ -21,6 +21,155 @@ function extractBearerToken(req) {
 }
 
 export class AuthService {
+  /**
+   * Registers a new user, provisions their organization, default workspace,
+   * owner role, and starts an authenticated DB session.
+   */
+  static async register({
+    firstName,
+    lastName,
+    email,
+    password,
+    organizationName,
+    workspaceName,
+    ipAddress = null,
+    userAgent = null
+  }) {
+    const prisma = getPrismaClient();
+    const appPrisma = getAppPrismaClient();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existing = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true }
+    });
+    if (existing) {
+      throw new AppError('An account with this email already exists', HTTP_STATUS.CONFLICT, 'EMAIL_EXISTS');
+    }
+
+    const passwordHash = await hashPassword(password);
+    const orgTitle = organizationName?.trim() || `${firstName.trim()} Organization`;
+    const wsTitle = workspaceName?.trim() || 'Main Workspace';
+    const baseSlug = orgTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'org';
+    const uniqueSuffix = crypto.randomBytes(3).toString('hex');
+    const orgSlug = `${baseSlug.slice(0, 40)}-${uniqueSuffix}`;
+    const wsSlug = `main-${uniqueSuffix}`;
+
+    const created = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          email: normalizedEmail,
+          passwordHash,
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          status: 'ACTIVE'
+        }
+      });
+
+      const organization = await tx.organization.create({
+        data: {
+          name: orgTitle,
+          slug: orgSlug
+        }
+      });
+
+      const workspace = await tx.workspace.create({
+        data: {
+          organizationId: organization.id,
+          name: wsTitle,
+          slug: wsSlug,
+          isDefault: true
+        }
+      });
+
+      const orgMember = await tx.organizationMember.create({
+        data: {
+          organizationId: organization.id,
+          userId: user.id,
+          status: 'ACTIVE',
+          joinedAt: new Date()
+        }
+      });
+
+      await tx.$executeRaw`
+        INSERT INTO "public"."workspace_members" (
+          "id",
+          "workspace_id",
+          "member_id",
+          "organization_id",
+          "updated_at"
+        )
+        VALUES (
+          gen_random_uuid(),
+          ${workspace.id}::uuid,
+          ${orgMember.id}::uuid,
+          ${organization.id}::uuid,
+          CURRENT_TIMESTAMP
+        )
+      `;
+
+      const ownerRole = await tx.role.findFirst({
+        where: { slug: 'owner' },
+        select: { id: true }
+      });
+      if (ownerRole) {
+        await tx.$executeRaw`
+          INSERT INTO "public"."member_roles" (
+            "id",
+            "member_id",
+            "role_id",
+            "branch_id",
+            "organization_id"
+          )
+          VALUES (
+            gen_random_uuid(),
+            ${orgMember.id}::uuid,
+            ${ownerRole.id}::uuid,
+            NULL,
+            ${organization.id}::uuid
+          )
+        `;
+      }
+
+      return { user, organization, workspace };
+    });
+
+    const { token, hash } = generateSessionToken();
+    const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 60 * 60 * 1000);
+
+    await appPrisma.$queryRaw`
+      SELECT * FROM "public".auth_create_session(
+        ${created.user.id}::uuid,
+        ${hash}::varchar,
+        ${expiresAt}::timestamptz,
+        ${ipAddress}::varchar,
+        ${userAgent}::text
+      )
+    `;
+
+    return {
+      accessToken: token,
+      expiresAt: expiresAt.toISOString(),
+      user: {
+        id: created.user.id,
+        email: created.user.email,
+        firstName: created.user.firstName,
+        lastName: created.user.lastName,
+        isSuperadmin: false
+      },
+      organizations: [
+        {
+          id: created.organization.id,
+          name: created.organization.name,
+          slug: created.organization.slug
+        }
+      ]
+    };
+  }
+
   /**
    * Authenticates a user by email and password and creates a DB session.
    */
