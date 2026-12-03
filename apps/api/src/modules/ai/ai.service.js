@@ -13,14 +13,92 @@ function buildDeterministicAnswer(question, { summary, timeseries }) {
   const ar = isArabicText(question);
   const q = question.toLowerCase();
   const { overview, byDomain, topCategories } = summary;
+  const commerce = summary.commerce || {};
+  const salesByBranch = commerce.salesByBranch || [];
+  const lowStockItems = commerce.lowStockItems || [];
+  const salesOrdersCount = commerce.salesOrdersCount ?? 0;
+  const liveSalesAmount = commerce.liveSalesAmount ?? 0;
 
-  if (overview.totalRecords === 0) {
+  if (overview.totalRecords === 0 && salesOrdersCount === 0 && lowStockItems.length === 0) {
     return {
       answer: ar
         ? 'لا توجد بيانات محللة متاحة حالياً في مساحة العمل هذه. قم برفع ملفات CSV أو JSON عبر Data Vault أولاً.'
         : 'No analyzed records are available in this workspace yet. Upload CSV or JSON files via Data Vault first.',
-      citations: ['overview.totalRecords = 0']
+      citations: ['overview.totalRecords = 0', 'commerce.salesOrdersCount = 0', 'commerce.lowStockItems = 0']
     };
+  }
+
+  // 1. Low-stock / inventory question
+  if (
+    q.includes('مخزون') ||
+    q.includes('ناقص') ||
+    q.includes('قربت تخلص') ||
+    q.includes('low stock') ||
+    q.includes('inventory') ||
+    q.includes('reorder')
+  ) {
+    if (lowStockItems.length > 0) {
+      const itemsText = ar
+        ? lowStockItems
+            .map(
+              (item) =>
+                `${item.productName} في فرع "${item.branchName}" (الكمية: ${item.quantity}، حد إعادة الطلب: ${item.reorderLevel})`
+            )
+            .join('، ')
+        : lowStockItems
+            .map(
+              (item) =>
+                `${item.productName} at "${item.branchName}" (qty: ${item.quantity}, reorder level: ${item.reorderLevel})`
+            )
+            .join(', ');
+      return {
+        answer: ar
+          ? `الأصناف منخفضة المخزون (${lowStockItems.length}): ${itemsText}.`
+          : `Low-stock items (${lowStockItems.length}): ${itemsText}.`,
+        citations: lowStockItems.map(
+          (item) => `lowStock:${item.branchName}:${item.sku}=${item.quantity}/${item.reorderLevel}`
+        )
+      };
+    }
+
+    return {
+      answer: ar
+        ? 'لا توجد أصناف منخفضة المخزون حالياً في الفروع.'
+        : 'There are currently no low-stock items across branches.',
+      citations: ['commerce.lowStockItems = 0']
+    };
+  }
+
+  // 2. Branch sales question
+  if (
+    q.includes('فرع') ||
+    q.includes('فروع') ||
+    q.includes('مبيعات') ||
+    q.includes('branch') ||
+    q.includes('branches') ||
+    q.includes('sales')
+  ) {
+    if (salesByBranch.length > 0) {
+      const topBranch = salesByBranch[0];
+      return {
+        answer: ar
+          ? `أعلى فرع مبيعاً هو "${topBranch.branchName}" (${topBranch.branchCode}) بإجمالي مبيعات ${topBranch.totalAmount} (${topBranch.orderCount} طلب، كمية ${topBranch.totalQuantity}). إجمالي المبيعات الحية عبر الفروع: ${liveSalesAmount} من ${salesOrdersCount} طلب.`
+          : `Top branch by sales is "${topBranch.branchName}" (${topBranch.branchCode}) with ${topBranch.totalAmount} (${topBranch.orderCount} orders, qty ${topBranch.totalQuantity}). Total live sales across branches: ${liveSalesAmount} from ${salesOrdersCount} orders.`,
+        citations: [
+          `salesByBranch[0]: ${topBranch.branchName} (amount=${topBranch.totalAmount}, orders=${topBranch.orderCount})`,
+          `commerce: salesOrdersCount=${salesOrdersCount}, liveSalesAmount=${liveSalesAmount}`
+        ]
+      };
+    }
+
+    if (q.includes('فرع') || q.includes('فروع') || q.includes('branch') || q.includes('branches')) {
+      return {
+        answer: ar
+          ? 'لا توجد طلبات مبيعات حية مسجلة للفروع حالياً.'
+          : 'No live branch sales orders have been recorded yet.',
+        citations: ['commerce.salesOrdersCount = 0']
+      };
+    }
   }
 
   const totalAmount = byDomain.reduce((s, d) => s + d.totalAmount, 0);

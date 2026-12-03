@@ -72,10 +72,14 @@ describe('Normalized Analytics & Dashboard APIs (End-to-End Pipeline)', () => {
       if (org?.id) {
         const wsIds = [ws1?.id, ws2?.id].filter(Boolean);
         if (wsIds.length) {
+          await superPrisma.$executeRaw`DELETE FROM "public"."sales_orders" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
+          await superPrisma.$executeRaw`DELETE FROM "public"."branch_inventory" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
+          await superPrisma.$executeRaw`DELETE FROM "public"."products" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
           await superPrisma.$executeRaw`DELETE FROM "public"."ingested_records" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
           await superPrisma.$executeRaw`DELETE FROM "public"."import_jobs" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
           await superPrisma.$executeRaw`DELETE FROM "public"."file_records" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
         }
+        await superPrisma.$executeRaw`DELETE FROM "public"."branches" WHERE organization_id = ${org.id}::uuid`;
         await superPrisma.$executeRaw`DELETE FROM "public"."workspace_members" WHERE organization_id = ${org.id}::uuid`;
         await superPrisma.$executeRaw`DELETE FROM "public"."member_roles" WHERE organization_id = ${org.id}::uuid`;
         await superPrisma.$executeRaw`DELETE FROM "public"."organization_members" WHERE organization_id = ${org.id}::uuid`;
@@ -188,5 +192,98 @@ describe('Normalized Analytics & Dashboard APIs (End-to-End Pipeline)', () => {
       .set('X-Workspace-Id', ws2.id);
     assert.equal(ws2Summary.status, 200);
     assert.equal(ws2Summary.body.data.overview.totalRecords, 0);
+  });
+
+  it('returns live branch sales and low-stock items in summary.commerce under RLS', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email, password });
+    assert.equal(loginRes.status, 200);
+    const token = loginRes.body.data.accessToken;
+
+    const suffix = Date.now() % 100000;
+    const branchA = await superPrisma.branch.create({
+      data: { organizationId: org.id, name: 'Riyadh Flagship', code: `RUH-${suffix}`, status: 'ACTIVE' }
+    });
+    const branchB = await superPrisma.branch.create({
+      data: { organizationId: org.id, name: 'Jeddah Hub', code: `JED-${suffix}`, status: 'ACTIVE' }
+    });
+
+    const [prodLow] = await superPrisma.$queryRaw`
+      INSERT INTO "public"."products" (workspace_id, sku, name, unit_price)
+      VALUES (${ws1.id}::uuid, ${`SKU-LOW-${suffix}`}, 'Running Shoes', 120.00)
+      RETURNING id
+    `;
+    const [prodOk] = await superPrisma.$queryRaw`
+      INSERT INTO "public"."products" (workspace_id, sku, name, unit_price)
+      VALUES (${ws1.id}::uuid, ${`SKU-OK-${suffix}`}, 'Water Bottle', 25.00)
+      RETURNING id
+    `;
+
+    await superPrisma.$executeRaw`
+      INSERT INTO "public"."branch_inventory" (workspace_id, branch_id, product_id, quantity, reorder_level)
+      VALUES
+        (${ws1.id}::uuid, ${branchA.id}::uuid, ${prodLow.id}::uuid, 2, 5),
+        (${ws1.id}::uuid, ${branchB.id}::uuid, ${prodLow.id}::uuid, 4, 4),
+        (${ws1.id}::uuid, ${branchA.id}::uuid, ${prodOk.id}::uuid, 20, 5)
+    `;
+
+    await superPrisma.$executeRaw`
+      INSERT INTO "public"."sales_orders" (workspace_id, branch_id, product_id, quantity, unit_price, total_amount)
+      VALUES
+        (${ws1.id}::uuid, ${branchA.id}::uuid, ${prodLow.id}::uuid, 3, 120.00, 360.00),
+        (${ws1.id}::uuid, ${branchB.id}::uuid, ${prodOk.id}::uuid, 4, 25.00, 100.00),
+        (${ws1.id}::uuid, ${branchB.id}::uuid, ${prodLow.id}::uuid, 1, 120.00, 120.00)
+    `;
+
+    const ws1Res = await request(app)
+      .get('/api/v1/analytics/summary')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Organization-Id', org.id)
+      .set('X-Workspace-Id', ws1.id);
+    assert.equal(ws1Res.status, 200);
+
+    const { commerce } = ws1Res.body.data;
+    assert.ok(commerce);
+    assert.equal(commerce.salesOrdersCount, 3);
+    assert.equal(commerce.liveSalesAmount, 580);
+    assert.equal(commerce.liveSalesQuantity, 8);
+
+    assert.equal(commerce.salesByBranch.length, 2);
+    assert.equal(commerce.salesByBranch[0].branchId, branchA.id);
+    assert.equal(commerce.salesByBranch[0].branchName, 'Riyadh Flagship');
+    assert.equal(commerce.salesByBranch[0].branchCode, branchA.code);
+    assert.equal(commerce.salesByBranch[0].orderCount, 1);
+    assert.equal(commerce.salesByBranch[0].totalQuantity, 3);
+    assert.equal(commerce.salesByBranch[0].totalAmount, 360);
+
+    assert.equal(commerce.salesByBranch[1].branchId, branchB.id);
+    assert.equal(commerce.salesByBranch[1].orderCount, 2);
+    assert.equal(commerce.salesByBranch[1].totalQuantity, 5);
+    assert.equal(commerce.salesByBranch[1].totalAmount, 220);
+
+    assert.equal(commerce.lowStockItems.length, 2);
+    assert.equal(commerce.lowStockItems[0].branchId, branchA.id);
+    assert.equal(commerce.lowStockItems[0].productId, prodLow.id);
+    assert.equal(commerce.lowStockItems[0].productName, 'Running Shoes');
+    assert.equal(commerce.lowStockItems[0].quantity, 2);
+    assert.equal(commerce.lowStockItems[0].reorderLevel, 5);
+
+    assert.equal(commerce.lowStockItems[1].branchId, branchB.id);
+    assert.equal(commerce.lowStockItems[1].quantity, 4);
+    assert.equal(commerce.lowStockItems[1].reorderLevel, 4);
+
+    // Cross-workspace RLS isolation for commerce summary
+    const ws2Res = await request(app)
+      .get('/api/v1/analytics/summary')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Organization-Id', org.id)
+      .set('X-Workspace-Id', ws2.id);
+    assert.equal(ws2Res.status, 200);
+    assert.equal(ws2Res.body.data.commerce.salesOrdersCount, 0);
+    assert.equal(ws2Res.body.data.commerce.liveSalesAmount, 0);
+    assert.equal(ws2Res.body.data.commerce.liveSalesQuantity, 0);
+    assert.deepEqual(ws2Res.body.data.commerce.salesByBranch, []);
+    assert.deepEqual(ws2Res.body.data.commerce.lowStockItems, []);
   });
 });

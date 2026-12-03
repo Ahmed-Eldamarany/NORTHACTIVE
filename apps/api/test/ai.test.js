@@ -88,10 +88,14 @@ describe('AI Assistant API (/api/v1/ai/query)', () => {
       if (org?.id) {
         const wsIds = [ws1?.id, ws2?.id].filter(Boolean);
         if (wsIds.length) {
+          await superPrisma.$executeRaw`DELETE FROM "public"."sales_orders" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
+          await superPrisma.$executeRaw`DELETE FROM "public"."branch_inventory" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
+          await superPrisma.$executeRaw`DELETE FROM "public"."products" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
           await superPrisma.$executeRaw`DELETE FROM "public"."ingested_records" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
           await superPrisma.$executeRaw`DELETE FROM "public"."import_jobs" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
           await superPrisma.$executeRaw`DELETE FROM "public"."file_records" WHERE workspace_id = ANY(${wsIds}::uuid[])`;
         }
+        await superPrisma.$executeRaw`DELETE FROM "public"."branches" WHERE organization_id = ${org.id}::uuid`;
         await superPrisma.$executeRaw`DELETE FROM "public"."workspace_members" WHERE organization_id = ${org.id}::uuid`;
         await superPrisma.$executeRaw`DELETE FROM "public"."member_roles" WHERE organization_id = ${org.id}::uuid`;
         await superPrisma.$executeRaw`DELETE FROM "public"."organization_members" WHERE organization_id = ${org.id}::uuid`;
@@ -144,5 +148,128 @@ describe('AI Assistant API (/api/v1/ai/query)', () => {
     assert.equal(ws2Res.status, 200);
     assert.equal(ws2Res.body.data.answer.includes('Electronics'), false);
     assert.equal(ws2Res.body.data.data.summary.overview.totalRecords, 0);
+  });
+
+  it('answers Arabic and English low-stock and branch sales queries from summary.commerce under RLS', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email, password });
+    assert.equal(loginRes.status, 200);
+    const token = loginRes.body.data.accessToken;
+
+    const suffix = Date.now() % 100000;
+    const branchTop = await superPrisma.branch.create({
+      data: { organizationId: org.id, name: 'Cairo Central', code: `CAI-${suffix}`, status: 'ACTIVE' }
+    });
+    const branchSecond = await superPrisma.branch.create({
+      data: { organizationId: org.id, name: 'Alexandria Port', code: `ALX-${suffix}`, status: 'ACTIVE' }
+    });
+
+    const [prodLow] = await superPrisma.$queryRaw`
+      INSERT INTO "public"."products" (workspace_id, sku, name, unit_price)
+      VALUES (${ws1.id}::uuid, ${`AI-LOW-${suffix}`}, 'Smart Watch', 250.00)
+      RETURNING id
+    `;
+    const [prodOk] = await superPrisma.$queryRaw`
+      INSERT INTO "public"."products" (workspace_id, sku, name, unit_price)
+      VALUES (${ws1.id}::uuid, ${`AI-OK-${suffix}`}, 'Charging Cable', 20.00)
+      RETURNING id
+    `;
+
+    await superPrisma.$executeRaw`
+      INSERT INTO "public"."branch_inventory" (workspace_id, branch_id, product_id, quantity, reorder_level)
+      VALUES
+        (${ws1.id}::uuid, ${branchTop.id}::uuid, ${prodLow.id}::uuid, 3, 10),
+        (${ws1.id}::uuid, ${branchSecond.id}::uuid, ${prodOk.id}::uuid, 50, 10)
+    `;
+
+    await superPrisma.$executeRaw`
+      INSERT INTO "public"."sales_orders" (workspace_id, branch_id, product_id, quantity, unit_price, total_amount)
+      VALUES
+        (${ws1.id}::uuid, ${branchTop.id}::uuid, ${prodLow.id}::uuid, 2, 250.00, 500.00),
+        (${ws1.id}::uuid, ${branchSecond.id}::uuid, ${prodOk.id}::uuid, 5, 20.00, 100.00)
+    `;
+
+    // Arabic low-stock query
+    const arStockRes = await request(app)
+      .post('/api/v1/ai/query')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Organization-Id', org.id)
+      .set('X-Workspace-Id', ws1.id)
+      .send({ question: 'إيه المنتجات اللي قربت تخلص في المخزون؟' });
+    assert.equal(arStockRes.status, 200);
+    assert.ok(arStockRes.body.data.answer.includes('Smart Watch'));
+    assert.ok(arStockRes.body.data.answer.includes('Cairo Central'));
+    assert.ok(arStockRes.body.data.answer.includes('3'));
+
+    // English low-stock query
+    const enStockRes = await request(app)
+      .post('/api/v1/ai/query')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Organization-Id', org.id)
+      .set('X-Workspace-Id', ws1.id)
+      .send({ question: 'Which items have low stock and need reorder?' });
+    assert.equal(enStockRes.status, 200);
+    assert.ok(enStockRes.body.data.answer.includes('Smart Watch'));
+    assert.ok(enStockRes.body.data.answer.includes('Cairo Central'));
+    assert.ok(enStockRes.body.data.answer.includes('3'));
+
+    // Arabic branch sales query
+    const arBranchRes = await request(app)
+      .post('/api/v1/ai/query')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Organization-Id', org.id)
+      .set('X-Workspace-Id', ws1.id)
+      .send({ question: 'ما هو أعلى فرع في المبيعات؟' });
+    assert.equal(arBranchRes.status, 200);
+    assert.ok(arBranchRes.body.data.answer.includes('Cairo Central'));
+    assert.ok(arBranchRes.body.data.answer.includes('500'));
+    assert.ok(arBranchRes.body.data.answer.includes('600'));
+
+    // English branch sales query
+    const enBranchRes = await request(app)
+      .post('/api/v1/ai/query')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Organization-Id', org.id)
+      .set('X-Workspace-Id', ws1.id)
+      .send({ question: 'Which branch has the highest sales?' });
+    assert.equal(enBranchRes.status, 200);
+    assert.ok(enBranchRes.body.data.answer.includes('Cairo Central'));
+    assert.ok(enBranchRes.body.data.answer.includes('500'));
+    assert.ok(enBranchRes.body.data.answer.includes('600'));
+
+    // Cross-workspace RLS isolation: ws2 is empty and must NOT see ws1's commerce data
+    const ws2StockRes = await request(app)
+      .post('/api/v1/ai/query')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Organization-Id', org.id)
+      .set('X-Workspace-Id', ws2.id)
+      .send({ question: 'Which items have low stock?' });
+    assert.equal(ws2StockRes.status, 200);
+    assert.equal(ws2StockRes.body.data.answer.includes('Smart Watch'), false);
+    assert.equal(ws2StockRes.body.data.data.summary.commerce.lowStockItems.length, 0);
+
+    // ws2 with ONLY commerce data (overview.totalRecords === 0) still answers commerce queries
+    const [ws2Prod] = await superPrisma.$queryRaw`
+      INSERT INTO "public"."products" (workspace_id, sku, name, unit_price)
+      VALUES (${ws2.id}::uuid, ${`AI-WS2-${suffix}`}, 'Desk Lamp', 80.00)
+      RETURNING id
+    `;
+    await superPrisma.$executeRaw`
+      INSERT INTO "public"."branch_inventory" (workspace_id, branch_id, product_id, quantity, reorder_level)
+      VALUES (${ws2.id}::uuid, ${branchSecond.id}::uuid, ${ws2Prod.id}::uuid, 1, 5)
+    `;
+
+    const ws2CommerceOnlyRes = await request(app)
+      .post('/api/v1/ai/query')
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Organization-Id', org.id)
+      .set('X-Workspace-Id', ws2.id)
+      .send({ question: 'Check inventory low stock' });
+    assert.equal(ws2CommerceOnlyRes.status, 200);
+    assert.equal(ws2CommerceOnlyRes.body.data.data.summary.overview.totalRecords, 0);
+    assert.ok(ws2CommerceOnlyRes.body.data.answer.includes('Desk Lamp'));
+    assert.ok(ws2CommerceOnlyRes.body.data.answer.includes('Alexandria Port'));
+    assert.ok(ws2CommerceOnlyRes.body.data.answer.includes('1'));
   });
 });
