@@ -692,7 +692,7 @@ export function ConnectPanel({ tenantCtx, ctx, lang = 'en' }) {
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[680px] border-collapse text-start text-sm">
+            <table className="w-full border-collapse text-start text-sm">
               <thead>
                 <tr className="border-b border-[var(--na-border)] text-xs font-semibold text-[var(--na-muted)] uppercase">
                   <th className="py-2.5 pe-4 text-start">{isAr ? 'الوقت' : 'Time'}</th>

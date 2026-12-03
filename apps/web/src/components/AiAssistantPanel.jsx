@@ -3,10 +3,16 @@ import { motion } from 'framer-motion';
 import { Bot, Loader2, Send, Sparkles, User } from 'lucide-react';
 import { api } from '../lib/api.js';
 
-const SUGGESTED_QUESTIONS = [
-  'إيه أفضل تصنيف من حيث الإيرادات؟',
-  'اعرضلي ملخص أداء مساحة العمل',
-  'What is the daily trend?'
+const SUGGESTED_QUESTIONS_AR = [
+  'إيه أعلى فرع في المبيعات؟',
+  'إيه الأصناف اللي مخزونها منخفض؟',
+  'اعرضلي ملخص أداء مساحة العمل'
+];
+
+const SUGGESTED_QUESTIONS_EN = [
+  'Which branch has the highest sales?',
+  'Which items are low on stock?',
+  'Show me the workspace performance summary'
 ];
 
 export function AiAssistantPanel({ ctx, lang = 'en' }) {
@@ -58,7 +64,7 @@ export function AiAssistantPanel({ ctx, lang = 'en' }) {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {SUGGESTED_QUESTIONS.map((q) => (
+        {(isAr ? SUGGESTED_QUESTIONS_AR : SUGGESTED_QUESTIONS_EN).map((q) => (
           <button
             key={q}
             type="button"
@@ -140,7 +146,11 @@ export function AiAssistantPanel({ ctx, lang = 'en' }) {
           dir="auto"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="اسأل عن المبيعات أو الفروع أو أداء العمل..."
+          placeholder={
+            isAr
+              ? 'اسأل عن المبيعات أو الفروع أو المخزون أو أداء العمل...'
+              : 'Ask about sales, branches, low stock, or workspace performance...'
+          }
           className="na-input flex-1 rounded-xl px-4 py-2.5 text-sm placeholder-slate-400"
         />
         <motion.button
