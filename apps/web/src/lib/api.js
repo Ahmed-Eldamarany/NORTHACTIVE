@@ -87,5 +87,20 @@ export const api = {
   removeTeamMember: (ctx, memberId) =>
     request(`/team/members/${memberId}`, { ...ctx, method: 'DELETE' }),
   listAuditLogs: (ctx, limit = 30) =>
-    request(`/audit-logs?limit=${limit}`, ctx)
+    request(`/audit-logs?limit=${limit}`, ctx),
+
+  listProducts: (ctx) => request('/commerce/products', ctx),
+  createProduct: (ctx, body) =>
+    request('/commerce/products', { ...ctx, method: 'POST', body }),
+  listInventory: (ctx) => request('/commerce/inventory', ctx),
+  upsertInventory: (ctx, body) =>
+    request('/commerce/inventory', { ...ctx, method: 'POST', body }),
+  listSales: (ctx) => request('/commerce/sales', ctx),
+  createSale: (ctx, body) =>
+    request('/commerce/sales', { ...ctx, method: 'POST', body }),
+  listTransfers: (ctx) => request('/commerce/transfers', ctx),
+  createTransfer: (ctx, body) =>
+    request('/commerce/transfers', { ...ctx, method: 'POST', body }),
+  completeTransfer: (ctx, transferId) =>
+    request(`/commerce/transfers/${transferId}/complete`, { ...ctx, method: 'POST' })
 };
