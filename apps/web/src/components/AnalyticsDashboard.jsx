@@ -21,10 +21,17 @@ const VIEWS = [
   { id: 'kanban', labelEn: 'Kanban', labelAr: 'بطاقات', icon: Kanban }
 ];
 
+function formatCompactValue(val) {
+  if (val >= 1000000) return `${(val / 1000000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (val >= 1000) return `${(val / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(Math.round(val));
+}
+
 export function AnalyticsDashboard({ ctx, lang = 'en' }) {
   const isAr = lang === 'ar';
   const [domain, setDomain] = useState('');
   const [viewMode, setViewMode] = useState('graphs');
+  const [hoveredBarIdx, setHoveredBarIdx] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [summary, setSummary] = useState(null);
   const [records, setRecords] = useState([]);
@@ -128,7 +135,11 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
 
         <div className="flex flex-wrap items-center gap-3">
           {/* Graphs / List / Kanban View Switcher */}
-          <div className="inline-flex rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] p-1">
+          <div
+            role="group"
+            aria-label="Analytics view mode"
+            className="inline-flex items-center gap-1 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-elevated)] p-1 shadow-inner"
+          >
             {VIEWS.map((v) => {
               const Icon = v.icon;
               const active = viewMode === v.id;
@@ -137,20 +148,15 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                   key={v.id}
                   type="button"
                   onClick={() => setViewMode(v.id)}
-                  className={`relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
-                    active ? 'text-[#050A14]' : 'text-[var(--na-muted)] hover:text-[var(--na-text)]'
+                  aria-pressed={active}
+                  className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition ${
+                    active
+                      ? 'na-btn-gold font-bold text-[#050A14] shadow-sm'
+                      : 'text-[var(--na-text)]/80 hover:bg-[var(--na-surface)]/70 hover:text-[var(--na-text)]'
                   }`}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="na-view-pill"
-                      transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                      className="na-btn-gold absolute inset-0 rounded-lg"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <Icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
-                  <span className="relative z-10">{isAr ? v.labelAr : v.labelEn}</span>
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isAr ? v.labelAr : v.labelEn}</span>
                 </button>
               );
             })}
@@ -224,9 +230,25 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
             className="grid grid-cols-1 gap-6 lg:grid-cols-3"
           >
             <div className="na-glass-card rounded-2xl p-5 lg:col-span-2">
-              <h3 className="text-sm font-semibold text-[var(--na-text)]">
-                {isAr ? 'التدفق اليومي للقيمة' : 'Daily Value Timeseries'}
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold text-[var(--na-text)]">
+                    {isAr ? 'التدفق اليومي للقيمة' : 'Daily Value Timeseries'}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[var(--na-muted)]">
+                    {isAr ? 'توزيع الإيرادات والقيم اليومية مع خط الاتجاه' : 'Daily revenue & metric trajectory'}
+                  </p>
+                </div>
+                {timeseries.length > 0 && (
+                  <div className="inline-flex items-center gap-2 rounded-full border border-[var(--na-border)] bg-[var(--na-surface-elevated)] px-3 py-1 text-xs">
+                    <span className="text-[var(--na-muted)]">{isAr ? 'الذروة:' : 'Peak:'}</span>
+                    <span className="font-bold text-[var(--na-gold)]">
+                      {maxSeriesAmount.toLocaleString()}
+                    </span>
+                  </div>
+                )}
+              </div>
+
               {loading ? (
                 <p className="mt-6 text-sm text-[var(--na-muted)]">{isAr ? 'جاري التحميل...' : 'Loading chart...'}</p>
               ) : timeseries.length === 0 ? (
@@ -234,37 +256,163 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                   {isAr ? 'لا توجد بيانات زمنية بعد.' : 'No timeseries data available yet.'}
                 </p>
               ) : (
-                <div className="mt-4">
-                  <svg
-                    role="img"
-                    aria-label="Daily metric amount bar chart"
-                    viewBox={`0 0 ${Math.max(300, timeseries.length * 56)} 180`}
-                    className="h-44 w-full"
-                  >
-                    <title>Daily Value Timeseries</title>
-                    <defs>
-                      <linearGradient id="naBarGold" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#F3D285" />
-                        <stop offset="100%" stopColor="#B88024" />
-                      </linearGradient>
-                    </defs>
-                    {timeseries.map((point, idx) => {
-                      const barHeight = Math.max(8, Math.round((point.totalAmount / maxSeriesAmount) * 120));
-                      const x = idx * 56 + 16;
-                      const y = 140 - barHeight;
-                      return (
-                        <g key={point.date}>
-                          <rect x={x} y={y} width="32" height={barHeight} rx="5" fill="url(#naBarGold)" />
-                          <text x={x + 16} y={y - 6} textAnchor="middle" fill="var(--na-text)" fontSize="10">
-                            {point.totalAmount}
-                          </text>
-                          <text x={x + 16} y={162} textAnchor="middle" fill="var(--na-muted)" fontSize="9">
-                            {point.date.slice(5)}
-                          </text>
-                        </g>
-                      );
-                    })}
-                  </svg>
+                <div className="relative mt-4">
+                  {(() => {
+                    const chartW = 640;
+                    const chartH = 230;
+                    const padL = 46;
+                    const padR = 16;
+                    const padT = 24;
+                    const padB = 34;
+                    const plotW = chartW - padL - padR;
+                    const plotH = chartH - padT - padB;
+                    const step = plotW / Math.max(1, timeseries.length);
+                    const barW = Math.min(44, Math.max(16, step * 0.54));
+                    const ticks = [0, 0.25, 0.5, 0.75, 1];
+                    const points = timeseries.map((point, idx) => {
+                      const ratio = maxSeriesAmount > 0 ? point.totalAmount / maxSeriesAmount : 0;
+                      const barH = Math.max(6, Math.round(ratio * plotH));
+                      const cx = padL + idx * step + step / 2;
+                      const x = cx - barW / 2;
+                      const y = padT + plotH - barH;
+                      return { ...point, idx, cx, x, y, barH };
+                    });
+                    const polylinePoints = points.map((p) => `${p.cx},${p.y}`).join(' ');
+                    const hovered = hoveredBarIdx !== null ? points[hoveredBarIdx] : null;
+
+                    return (
+                      <>
+                        {hovered && (
+                          <div
+                            className="pointer-events-none absolute top-0 end-2 z-10 rounded-xl border border-[var(--na-gold)]/50 bg-[var(--na-surface)] px-3 py-1.5 text-xs shadow-lg"
+                          >
+                            <div className="font-semibold text-[var(--na-text)]">{hovered.date}</div>
+                            <div className="font-bold text-[var(--na-gold)]">
+                              {hovered.totalAmount.toLocaleString()}
+                              {hovered.count ? ` (${hovered.count} ${isAr ? 'سجل' : 'rec'})` : ''}
+                            </div>
+                          </div>
+                        )}
+                        <svg
+                          role="img"
+                          aria-label="Daily metric amount bar chart"
+                          viewBox={`0 0 ${chartW} ${chartH}`}
+                          className="h-56 w-full overflow-visible"
+                          onMouseLeave={() => setHoveredBarIdx(null)}
+                        >
+                          <title>Daily Value Timeseries</title>
+                          <defs>
+                            <linearGradient id="naBarGold" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#F5D78E" />
+                              <stop offset="55%" stopColor="#DDA94B" />
+                              <stop offset="100%" stopColor="#A87219" />
+                            </linearGradient>
+                            <linearGradient id="naBarGoldActive" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#FFF0B8" />
+                              <stop offset="100%" stopColor="#E2B055" />
+                            </linearGradient>
+                          </defs>
+
+                          {/* Horizontal Gridlines & Y-Axis Labels */}
+                          {ticks.map((t) => {
+                            const gy = Math.round(padT + plotH * (1 - t));
+                            const val = maxSeriesAmount * t;
+                            return (
+                              <g key={t}>
+                                <line
+                                  x1={padL}
+                                  y1={gy}
+                                  x2={chartW - padR}
+                                  y2={gy}
+                                  stroke="var(--na-border-subtle)"
+                                  strokeDasharray={t === 0 ? undefined : '4 4'}
+                                  strokeOpacity={t === 0 ? 0.9 : 0.45}
+                                />
+                                <text
+                                  x={padL - 8}
+                                  y={gy + 3.5}
+                                  textAnchor="end"
+                                  fill="var(--na-muted)"
+                                  fontSize="10"
+                                  fontWeight="500"
+                                >
+                                  {formatCompactValue(val)}
+                                </text>
+                              </g>
+                            );
+                          })}
+
+                          {/* Bars */}
+                          {points.map((p) => {
+                            const isHovered = hoveredBarIdx === p.idx;
+                            return (
+                              <g
+                                key={p.date}
+                                onMouseEnter={() => setHoveredBarIdx(p.idx)}
+                                className="cursor-pointer"
+                              >
+                                <rect
+                                  x={p.x}
+                                  y={p.y}
+                                  width={barW}
+                                  height={p.barH}
+                                  rx="6"
+                                  fill={isHovered ? 'url(#naBarGoldActive)' : 'url(#naBarGold)'}
+                                  opacity={hoveredBarIdx === null || isHovered ? 0.96 : 0.6}
+                                />
+                                <text
+                                  x={p.cx}
+                                  y={p.y - 7}
+                                  textAnchor="middle"
+                                  fill="var(--na-text)"
+                                  fontSize="10"
+                                  fontWeight={isHovered ? '700' : '600'}
+                                >
+                                  {formatCompactValue(p.totalAmount)}
+                                </text>
+                                <text
+                                  x={p.cx}
+                                  y={chartH - 10}
+                                  textAnchor="middle"
+                                  fill="var(--na-muted)"
+                                  fontSize="10"
+                                  fontWeight="500"
+                                >
+                                  {p.date.slice(5)}
+                                </text>
+                              </g>
+                            );
+                          })}
+
+                          {/* Trendline Overlay */}
+                          {points.length > 1 && (
+                            <>
+                              <polyline
+                                fill="none"
+                                stroke="var(--na-gold-bright)"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeOpacity="0.85"
+                                points={polylinePoints}
+                              />
+                              {points.map((p) => (
+                                <circle
+                                  key={`dot-${p.date}`}
+                                  cx={p.cx}
+                                  cy={p.y}
+                                  r={hoveredBarIdx === p.idx ? 4.5 : 3}
+                                  fill="var(--na-surface)"
+                                  stroke="var(--na-gold)"
+                                  strokeWidth="2"
+                                />
+                              ))}
+                            </>
+                          )}
+                        </svg>
+                      </>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -277,15 +425,29 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                 <p className="mt-4 text-sm text-[var(--na-muted)]">{isAr ? 'لا توجد تصنيفات بعد.' : 'No categories yet.'}</p>
               ) : (
                 <ul className="mt-3 space-y-2.5">
-                  {summary.topCategories.map((cat) => (
-                    <li
-                      key={cat.category}
-                      className="flex items-center justify-between rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5 text-sm"
-                    >
-                      <span className="truncate font-medium text-[var(--na-text)]">{cat.category}</span>
-                      <span className="font-semibold text-[var(--na-gold)]">{cat.totalAmount.toLocaleString()}</span>
-                    </li>
-                  ))}
+                  {(() => {
+                    const maxCat = Math.max(1, ...summary.topCategories.map((c) => c.totalAmount));
+                    return summary.topCategories.map((cat) => {
+                      const pct = Math.max(8, Math.round((cat.totalAmount / maxCat) * 100));
+                      return (
+                        <li
+                          key={cat.category}
+                          className="rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5 text-sm"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate font-medium text-[var(--na-text)]">{cat.category}</span>
+                            <span className="font-semibold text-[var(--na-gold)]">{cat.totalAmount.toLocaleString()}</span>
+                          </div>
+                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--na-surface-elevated)]">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-[#F3D285] to-[#B88024]"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </li>
+                      );
+                    });
+                  })()}
                 </ul>
               )}
             </div>
