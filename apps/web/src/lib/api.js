@@ -169,5 +169,14 @@ export const api = {
       throw err;
     }
     return body?.data ?? body;
-  }
+  },
+
+  getBillingPlans: () => request('/billing/plans'),
+  getBillingSubscription: (ctx) => request('/billing/subscription', ctx),
+  checkoutBillingPlan: (ctx, { planCode, billingInterval, provider = 'MANUAL' }) =>
+    request('/billing/checkout', {
+      ...ctx,
+      method: 'POST',
+      body: { planCode, billingInterval, provider }
+    })
 };

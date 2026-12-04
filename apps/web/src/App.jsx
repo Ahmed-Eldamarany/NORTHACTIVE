@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { BarChart3, Building2, FolderLock, Globe, Layers, LogOut, ShieldCheck, ShoppingBag, Sparkles, Webhook } from 'lucide-react';
+import { BarChart3, Building2, CreditCard, FolderLock, Globe, Layers, LogOut, ShieldCheck, ShoppingBag, Sparkles, Webhook } from 'lucide-react';
 import { AiAssistantPanel } from './components/AiAssistantPanel.jsx';
 import { AnalyticsDashboard } from './components/AnalyticsDashboard.jsx';
+import { BillingPanel } from './components/BillingPanel.jsx';
 import { BrandLogo } from './components/BrandLogo.jsx';
 import { CommercePanel } from './components/CommercePanel.jsx';
 import { ConnectPanel } from './components/ConnectPanel.jsx';
@@ -20,7 +21,8 @@ const TABS = [
   { id: 'commerce', labelEn: 'Commerce', labelAr: 'المبيعات والمخزون', icon: ShoppingBag },
   { id: 'connect', labelEn: 'Connect', labelAr: 'الربط والتكامل', icon: Webhook },
   { id: 'ai', labelEn: 'AI Assistant', labelAr: 'المساعد الذكي', icon: Sparkles },
-  { id: 'team', labelEn: 'Team & Audit', labelAr: 'الفريق والتدقيق', icon: ShieldCheck }
+  { id: 'team', labelEn: 'Team & Audit', labelAr: 'الفريق والتدقيق', icon: ShieldCheck },
+  { id: 'billing', labelEn: 'Billing', labelAr: 'الباقات والدفع', icon: CreditCard }
 ];
 
 export default function App() {
@@ -208,6 +210,7 @@ export default function App() {
                   {activeTab === 'connect' && <ConnectPanel tenantCtx={tenantCtx} lang={lang} />}
                   {activeTab === 'ai' && <AiAssistantPanel ctx={tenantCtx} lang={lang} />}
                   {activeTab === 'team' && <TeamAuditPanel ctx={tenantCtx} lang={lang} />}
+                  {activeTab === 'billing' && <BillingPanel ctx={tenantCtx} lang={lang} />}
                 </motion.div>
               </AnimatePresence>
             </div>

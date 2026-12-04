@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { AppError, HTTP_STATUS } from '@northactive/shared';
 import { getAppPrismaClient, getPrismaClient } from '../../config/database.js';
+import { BillingService } from '../billing/billing.service.js';
 import { hashPassword, verifyPassword } from './password.js';
 
 const SESSION_TTL_HOURS = 24;
@@ -136,6 +137,8 @@ export class AuthService {
 
       return { user, organization, workspace };
     });
+
+    await BillingService.provisionTrialSubscription(created.workspace.id).catch(() => {});
 
     const { token, hash } = generateSessionToken();
     const expiresAt = new Date(Date.now() + SESSION_TTL_HOURS * 60 * 60 * 1000);

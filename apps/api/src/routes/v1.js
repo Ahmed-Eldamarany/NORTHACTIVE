@@ -3,6 +3,7 @@ import { aiRouter } from '../modules/ai/ai.routes.js';
 import { analyticsRouter } from '../modules/analytics/analytics.routes.js';
 import { auditRouter } from '../modules/audit/audit.routes.js';
 import { authRouter } from '../modules/auth/auth.routes.js';
+import { billingRouter } from '../modules/billing/billing.routes.js';
 import { branchesRouter } from '../modules/branches/branches.routes.js';
 import { commerceRouter } from '../modules/commerce/commerce.routes.js';
 import { connectRouter } from '../modules/connect/connect.routes.js';
@@ -45,6 +46,9 @@ v1Router.use('/team', teamRouter);
 
 // Mount Audit Trail routes under /api/v1/audit-logs
 v1Router.use('/audit-logs', auditRouter);
+
+// Mount Billing & Subscription Plans routes under /api/v1/billing
+v1Router.use('/billing', billingRouter);
 
 // Root /api/v1 info
 v1Router.get('/', (_req, res) => {
