@@ -47,6 +47,20 @@ export class DataVaultService {
     const bucket = env.S3_BUCKET;
     const checksumSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
 
+    const duplicate = await runInTenantContext(ctx, (tx) =>
+      tx.fileRecord.findFirst({
+        where: { checksumSha256, deletedAt: null },
+        select: { id: true, originalFilename: true }
+      })
+    );
+    if (duplicate) {
+      throw new AppError(
+        `Duplicate file: "${duplicate.originalFilename}" with identical content already exists in this workspace.`,
+        HTTP_STATUS.CONFLICT,
+        'DUPLICATE_FILE'
+      );
+    }
+
     await putObject({
       bucket,
       key: storageKey,

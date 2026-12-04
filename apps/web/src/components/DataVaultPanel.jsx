@@ -1,14 +1,54 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Clock, FileText, Loader2, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
+import { AlertTriangle, Clock, Eye, FileText, Loader2, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { api } from '../lib/api.js';
 
 const DOMAINS = ['SALES', 'INVENTORY', 'PRODUCTS', 'CUSTOMERS', 'SUPPLIERS'];
+
+const DOMAIN_EXPECTED_ALIASES = {
+  SALES: ['qty', 'quantity', 'total', 'total_amount', 'amount', 'revenue', 'sales', 'price', 'الكمية', 'الإجمالي', 'المبلغ', 'السعر', 'المبيعات'],
+  INVENTORY: ['qty', 'quantity', 'stock', 'sku', 'product', 'الكمية', 'المخزون', 'المنتج'],
+  PRODUCTS: ['sku', 'product', 'name', 'price', 'unit_price', 'المنتج', 'السعر', 'الاسم', 'الصنف'],
+  CUSTOMERS: ['customer', 'email', 'phone', 'name', 'العميل', 'الهاتف', 'الاسم'],
+  SUPPLIERS: ['supplier', 'vendor', 'email', 'phone', 'name', 'المورد', 'الاسم']
+};
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = '';
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQ = !inQ;
+      }
+    } else if (ch === ',' && !inQ) {
+      out.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function checkDomainMismatch(headers, domain) {
+  if (!headers || headers.length === 0) return false;
+  const expected = DOMAIN_EXPECTED_ALIASES[domain] || [];
+  const normHeaders = headers.map((h) => h.trim().toLowerCase().replace(/[\s-]+/g, '_'));
+  return !expected.some((alias) => normHeaders.includes(alias.toLowerCase()));
+}
 
 export function DataVaultPanel({ ctx, lang = 'en' }) {
   const isAr = lang === 'ar';
   const fileInputRef = useRef(null);
   const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
   const [domain, setDomain] = useState('SALES');
   const [files, setFiles] = useState([]);
   const [imports, setImports] = useState([]);
@@ -45,6 +85,41 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
     return () => clearInterval(timer);
   }, [hasActiveJobs, loadVault]);
 
+  async function handleFileSelect(selected) {
+    setFile(selected);
+    setError('');
+    if (!selected) {
+      setPreview(null);
+      return;
+    }
+    const name = (selected.name || '').toLowerCase();
+    try {
+      if (name.endsWith('.csv') || name.endsWith('.txt')) {
+        const text = (await selected.slice(0, 65536).text()).replace(/^\uFEFF/, '');
+        const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+        if (lines.length > 0) {
+          const headers = parseCsvLine(lines[0]);
+          const rows = lines.slice(1, 6).map((l) => parseCsvLine(l));
+          setPreview({ kind: 'table', headers, rows, totalPreviewed: rows.length });
+          return;
+        }
+      } else if (name.endsWith('.json')) {
+        const text = await selected.slice(0, 131072).text();
+        const parsed = JSON.parse(text);
+        const items = (Array.isArray(parsed) ? parsed : [parsed]).slice(0, 5);
+        if (items.length > 0 && typeof items[0] === 'object' && items[0] !== null) {
+          const headers = Object.keys(items[0]);
+          const rows = items.map((obj) => headers.map((h) => String(obj[h] ?? '')));
+          setPreview({ kind: 'table', headers, rows, totalPreviewed: rows.length });
+          return;
+        }
+      }
+      setPreview({ kind: 'binary', fileName: selected.name, sizeBytes: selected.size });
+    } catch {
+      setPreview({ kind: 'binary', fileName: selected.name, sizeBytes: selected.size });
+    }
+  }
+
   async function handleUpload(e) {
     e.preventDefault();
     if (!file) {
@@ -64,6 +139,7 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
             }`
       );
       setFile(null);
+      setPreview(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
       await loadVault();
     } catch (err) {
@@ -135,7 +211,7 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
             id="vault-file-input"
             type="file"
             accept=".csv,.xlsx,.xls,.pdf,.json,.txt"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            onChange={(e) => handleFileSelect(e.target.files?.[0] || null)}
             className="mt-1.5 block w-full text-sm text-[var(--na-muted)] file:me-3 file:rounded-xl file:border file:border-[var(--na-border)] file:bg-[var(--na-surface-elevated)] file:px-3.5 file:py-2 file:text-sm file:font-medium file:text-[var(--na-gold-bright)]"
           />
         </div>
@@ -178,6 +254,72 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
           )}
         </motion.button>
       </form>
+
+      {preview && (
+        <div className="na-glass-card rounded-2xl p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--na-gold)]">
+              <Eye className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {preview.kind === 'table'
+                  ? isAr
+                    ? `معاينة سريعة قبل الرفع (أول ${preview.totalPreviewed} صفوف)`
+                    : `Pre-Upload Preview (first ${preview.totalPreviewed} rows)`
+                  : isAr
+                    ? `ملف جاهز للرفع: ${preview.fileName}`
+                    : `Ready to upload: ${preview.fileName}`}
+              </span>
+            </div>
+            {preview.kind === 'binary' && (
+              <span className="text-xs text-[var(--na-muted)]">
+                {Math.round((preview.sizeBytes || 0) / 1024)} KB •{' '}
+                {isAr ? 'سيتم استخراج الجدول تلقائياً في الخلفية' : 'Table will be parsed by Worker'}
+              </span>
+            )}
+          </div>
+
+          {preview.kind === 'table' && checkDomainMismatch(preview.headers, domain) && (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-400"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {isAr
+                  ? `تنبيه: أعمدة الملف (${preview.headers.join(', ')}) لا تطابق الأعمدة المتوقعة لقسم ${domain}. تأكد أنك اخترت الشيت والقسم الصحيحين قبل الرفع.`
+                  : `Warning: File columns (${preview.headers.join(', ')}) do not match expected ${domain} fields. Please double-check the file and selected domain before uploading.`}
+              </span>
+            </div>
+          )}
+
+          {preview.kind === 'table' && (
+            <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--na-border)]">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-[var(--na-table-head)] text-[var(--na-muted)]">
+                  <tr>
+                    {preview.headers.map((h, i) => (
+                      <th key={`${h}-${i}`} className="px-3 py-2 text-start font-semibold">
+                        {h || `col_${i + 1}`}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--na-border-subtle)]">
+                  {preview.rows.map((row, rIdx) => (
+                    <tr key={rIdx}>
+                      {preview.headers.map((_, cIdx) => (
+                        <td key={cIdx} className="px-3 py-1.5 text-[var(--na-text)]">
+                          {row[cIdx] ?? '—'}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {message && (
         <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-500">
