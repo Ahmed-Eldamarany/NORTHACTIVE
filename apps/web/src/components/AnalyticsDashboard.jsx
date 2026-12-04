@@ -31,6 +31,8 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
   const isAr = lang === 'ar';
   const [domain, setDomain] = useState('');
   const [viewMode, setViewMode] = useState('graphs');
+  const [chartGranularity, setChartGranularity] = useState('daily');
+  const [selectedPeriodKey, setSelectedPeriodKey] = useState(null);
   const [hoveredBarIdx, setHoveredBarIdx] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [summary, setSummary] = useState(null);
@@ -90,7 +92,62 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
     totalRecords: 0
   };
   const totalAmount = (summary?.byDomain || []).reduce((acc, d) => acc + d.totalAmount, 0);
-  const maxSeriesAmount = Math.max(1, ...timeseries.map((d) => d.totalAmount));
+
+  const activeSeries = useMemo(() => {
+    if (chartGranularity === 'daily') {
+      return timeseries.map((p) => ({
+        key: p.date,
+        label: p.date.slice(5),
+        fullLabel: p.date,
+        totalAmount: Number(p.totalAmount || 0),
+        count: Number(p.count || 0)
+      }));
+    }
+    const monthlyMap = new Map();
+    for (const p of timeseries) {
+      const monthKey = String(p.date || '').slice(0, 7);
+      if (!monthKey) continue;
+      const prev = monthlyMap.get(monthKey) || {
+        key: monthKey,
+        label: monthKey,
+        fullLabel: monthKey,
+        totalAmount: 0,
+        count: 0
+      };
+      prev.totalAmount += Number(p.totalAmount || 0);
+      prev.count += Number(p.count || 0);
+      monthlyMap.set(monthKey, prev);
+    }
+    return Array.from(monthlyMap.values()).sort((a, b) => a.key.localeCompare(b.key));
+  }, [timeseries, chartGranularity]);
+
+  const maxSeriesAmount = Math.max(1, ...activeSeries.map((d) => d.totalAmount));
+
+  const selectedPeriodSummary = useMemo(() => {
+    if (!selectedPeriodKey) return null;
+    const bar = activeSeries.find((p) => p.key === selectedPeriodKey);
+    if (!bar) return null;
+    const matchingRecords = records.filter((r) => {
+      const recDate = String(r.recordDate || '').slice(0, 10);
+      return chartGranularity === 'daily' ? recDate === selectedPeriodKey : recDate.startsWith(selectedPeriodKey);
+    });
+    const byCat = new Map();
+    let totalQty = 0;
+    for (const r of matchingRecords) {
+      totalQty += Number(r.metricQuantity || 0);
+      const cat = r.category || r.domain || 'General';
+      byCat.set(cat, (byCat.get(cat) || 0) + Number(r.metricAmount || 0));
+    }
+    const categories = Array.from(byCat.entries())
+      .map(([name, amount]) => ({ name, amount }))
+      .sort((a, b) => b.amount - a.amount);
+    return {
+      ...bar,
+      totalQty,
+      matchingRecords,
+      categories
+    };
+  }, [selectedPeriodKey, activeSeries, records, chartGranularity]);
 
   const kpis = [
     {
@@ -233,25 +290,70 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-semibold text-[var(--na-text)]">
-                    {isAr ? 'التدفق اليومي للقيمة' : 'Daily Value Timeseries'}
+                    {chartGranularity === 'monthly'
+                      ? isAr
+                        ? 'التدفق الشهري للقيمة والتكاليف'
+                        : 'Monthly Value & Expense Breakdown'
+                      : isAr
+                        ? 'التدفق اليومي للقيمة والتكاليف'
+                        : 'Daily Value Timeseries'}
                   </h3>
                   <p className="mt-0.5 text-xs text-[var(--na-muted)]">
-                    {isAr ? 'توزيع الإيرادات والقيم اليومية مع خط الاتجاه' : 'Daily revenue & metric trajectory'}
+                    {isAr
+                      ? 'اضغط على أي عمود لعرض تفاصيل التكاليف والمصاريف الخاصة باليوم أو الشهر'
+                      : 'Click any bar to inspect detailed records, categories & costs for that day or month'}
                   </p>
                 </div>
-                {timeseries.length > 0 && (
-                  <div className="inline-flex items-center gap-2 rounded-full border border-[var(--na-border)] bg-[var(--na-surface-elevated)] px-3 py-1 text-xs">
-                    <span className="text-[var(--na-muted)]">{isAr ? 'الذروة:' : 'Peak:'}</span>
-                    <span className="font-bold text-[var(--na-gold)]">
-                      {maxSeriesAmount.toLocaleString()}
-                    </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    role="group"
+                    aria-label="Chart granularity"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-elevated)] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChartGranularity('daily');
+                        setSelectedPeriodKey(null);
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        chartGranularity === 'daily'
+                          ? 'na-btn-gold text-[#050A14]'
+                          : 'text-[var(--na-text)]/80 hover:text-[var(--na-text)]'
+                      }`}
+                    >
+                      {isAr ? 'يومي' : 'Daily'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChartGranularity('monthly');
+                        setSelectedPeriodKey(null);
+                      }}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        chartGranularity === 'monthly'
+                          ? 'na-btn-gold text-[#050A14]'
+                          : 'text-[var(--na-text)]/80 hover:text-[var(--na-text)]'
+                      }`}
+                    >
+                      {isAr ? 'شهري' : 'Monthly'}
+                    </button>
                   </div>
-                )}
+
+                  {activeSeries.length > 0 && (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-[var(--na-border)] bg-[var(--na-surface-elevated)] px-3 py-1 text-xs">
+                      <span className="text-[var(--na-muted)]">{isAr ? 'الذروة:' : 'Peak:'}</span>
+                      <span className="font-bold text-[var(--na-gold)]">
+                        {maxSeriesAmount.toLocaleString()}
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
 
               {loading ? (
                 <p className="mt-6 text-sm text-[var(--na-muted)]">{isAr ? 'جاري التحميل...' : 'Loading chart...'}</p>
-              ) : timeseries.length === 0 ? (
+              ) : activeSeries.length === 0 ? (
                 <p className="mt-6 text-sm text-[var(--na-muted)]">
                   {isAr ? 'لا توجد بيانات زمنية بعد.' : 'No timeseries data available yet.'}
                 </p>
@@ -266,10 +368,10 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                     const padB = 34;
                     const plotW = chartW - padL - padR;
                     const plotH = chartH - padT - padB;
-                    const step = plotW / Math.max(1, timeseries.length);
-                    const barW = Math.min(44, Math.max(16, step * 0.54));
+                    const step = plotW / Math.max(1, activeSeries.length);
+                    const barW = Math.min(52, Math.max(18, step * 0.54));
                     const ticks = [0, 0.25, 0.5, 0.75, 1];
-                    const points = timeseries.map((point, idx) => {
+                    const points = activeSeries.map((point, idx) => {
                       const ratio = maxSeriesAmount > 0 ? point.totalAmount / maxSeriesAmount : 0;
                       const barH = Math.max(6, Math.round(ratio * plotH));
                       const cx = padL + idx * step + step / 2;
@@ -286,7 +388,7 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                           <div
                             className="pointer-events-none absolute top-0 end-2 z-10 rounded-xl border border-[var(--na-gold)]/50 bg-[var(--na-surface)] px-3 py-1.5 text-xs shadow-lg"
                           >
-                            <div className="font-semibold text-[var(--na-text)]">{hovered.date}</div>
+                            <div className="font-semibold text-[var(--na-text)]">{hovered.fullLabel}</div>
                             <div className="font-bold text-[var(--na-gold)]">
                               {hovered.totalAmount.toLocaleString()}
                               {hovered.count ? ` (${hovered.count} ${isAr ? 'سجل' : 'rec'})` : ''}
@@ -295,12 +397,11 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                         )}
                         <svg
                           role="img"
-                          aria-label="Daily metric amount bar chart"
+                          aria-label="Value and expense bar chart"
                           viewBox={`0 0 ${chartW} ${chartH}`}
                           className="h-56 w-full overflow-visible"
                           onMouseLeave={() => setHoveredBarIdx(null)}
                         >
-                          <title>Daily Value Timeseries</title>
                           <defs>
                             <linearGradient id="naBarGold" x1="0" y1="0" x2="0" y2="1">
                               <stop offset="0%" stopColor="#F5D78E" />
@@ -345,10 +446,14 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                           {/* Bars */}
                           {points.map((p) => {
                             const isHovered = hoveredBarIdx === p.idx;
+                            const isSelected = selectedPeriodKey === p.key;
                             return (
                               <g
-                                key={p.date}
+                                key={p.key}
                                 onMouseEnter={() => setHoveredBarIdx(p.idx)}
+                                onClick={() =>
+                                  setSelectedPeriodKey((prev) => (prev === p.key ? null : p.key))
+                                }
                                 className="cursor-pointer"
                               >
                                 <rect
@@ -357,8 +462,18 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                                   width={barW}
                                   height={p.barH}
                                   rx="6"
-                                  fill={isHovered ? 'url(#naBarGoldActive)' : 'url(#naBarGold)'}
-                                  opacity={hoveredBarIdx === null || isHovered ? 0.96 : 0.6}
+                                  fill={isHovered || isSelected ? 'url(#naBarGoldActive)' : 'url(#naBarGold)'}
+                                  stroke={isSelected ? 'var(--na-text)' : 'none'}
+                                  strokeWidth={isSelected ? 1.5 : 0}
+                                  opacity={
+                                    selectedPeriodKey
+                                      ? isSelected || isHovered
+                                        ? 1
+                                        : 0.45
+                                      : hoveredBarIdx === null || isHovered
+                                        ? 0.96
+                                        : 0.6
+                                  }
                                 />
                                 <text
                                   x={p.cx}
@@ -366,7 +481,7 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                                   textAnchor="middle"
                                   fill="var(--na-text)"
                                   fontSize="10"
-                                  fontWeight={isHovered ? '700' : '600'}
+                                  fontWeight={isHovered || isSelected ? '700' : '600'}
                                 >
                                   {formatCompactValue(p.totalAmount)}
                                 </text>
@@ -374,11 +489,11 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                                   x={p.cx}
                                   y={chartH - 10}
                                   textAnchor="middle"
-                                  fill="var(--na-muted)"
+                                  fill={isSelected ? 'var(--na-gold)' : 'var(--na-muted)'}
                                   fontSize="10"
-                                  fontWeight="500"
+                                  fontWeight={isSelected ? '700' : '500'}
                                 >
-                                  {p.date.slice(5)}
+                                  {p.label}
                                 </text>
                               </g>
                             );
@@ -398,10 +513,10 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                               />
                               {points.map((p) => (
                                 <circle
-                                  key={`dot-${p.date}`}
+                                  key={`dot-${p.key}`}
                                   cx={p.cx}
                                   cy={p.y}
-                                  r={hoveredBarIdx === p.idx ? 4.5 : 3}
+                                  r={hoveredBarIdx === p.idx || selectedPeriodKey === p.key ? 4.5 : 3}
                                   fill="var(--na-surface)"
                                   stroke="var(--na-gold)"
                                   strokeWidth="2"
@@ -410,6 +525,91 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                             </>
                           )}
                         </svg>
+
+                        {/* Selected Day / Month Breakdown Drawer */}
+                        {selectedPeriodSummary && (
+                          <div className="mt-4 rounded-xl border border-[var(--na-gold)]/40 bg-[var(--na-surface-subtle)] p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--na-border)] pb-2.5">
+                              <div>
+                                <span className="text-xs font-semibold tracking-wider text-[var(--na-gold)] uppercase">
+                                  {chartGranularity === 'monthly'
+                                    ? isAr
+                                      ? `تفاصيل مصاريف وقيمة شهر ${selectedPeriodSummary.fullLabel}`
+                                      : `Monthly Cost & Value Breakdown — ${selectedPeriodSummary.fullLabel}`
+                                    : isAr
+                                      ? `تفاصيل يوم ${selectedPeriodSummary.fullLabel}`
+                                      : `Daily Cost & Value Breakdown — ${selectedPeriodSummary.fullLabel}`}
+                                </span>
+                                <div className="mt-1 flex flex-wrap gap-4 text-xs text-[var(--na-text)]">
+                                  <span>
+                                    {isAr ? 'الإجمالي:' : 'Total Amount:'}{' '}
+                                    <strong className="text-[var(--na-gold)]">
+                                      {selectedPeriodSummary.totalAmount.toLocaleString()}
+                                    </strong>
+                                  </span>
+                                  <span>
+                                    {isAr ? 'الكمية:' : 'Quantity:'}{' '}
+                                    <strong>{selectedPeriodSummary.totalQty.toLocaleString()}</strong>
+                                  </span>
+                                  <span>
+                                    {isAr ? 'عدد السجلات:' : 'Records:'}{' '}
+                                    <strong>{selectedPeriodSummary.matchingRecords.length}</strong>
+                                  </span>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedPeriodKey(null)}
+                                className="rounded-lg border border-[var(--na-border)] px-2.5 py-1 text-xs font-medium text-[var(--na-muted)] hover:text-[var(--na-text)]"
+                              >
+                                {isAr ? 'إغلاق التفاصيل' : 'Clear'}
+                              </button>
+                            </div>
+
+                            {selectedPeriodSummary.categories.length > 0 && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {selectedPeriodSummary.categories.map((c) => (
+                                  <span
+                                    key={c.name}
+                                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--na-border)] bg-[var(--na-surface)] px-3 py-1 text-xs"
+                                  >
+                                    <span className="text-[var(--na-muted)]">{c.name}:</span>
+                                    <span className="font-bold text-[var(--na-gold)]">{c.amount.toLocaleString()}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {selectedPeriodSummary.matchingRecords.length > 0 && (
+                              <div className="mt-3 max-h-40 overflow-y-auto rounded-lg border border-[var(--na-border)]">
+                                <table className="w-full text-start text-xs">
+                                  <thead className="bg-[var(--na-table-head)] text-[var(--na-muted)]">
+                                    <tr>
+                                      <th className="px-3 py-1.5 text-start">{isAr ? 'التاريخ' : 'Date'}</th>
+                                      <th className="px-3 py-1.5 text-start">{isAr ? 'القسم' : 'Domain'}</th>
+                                      <th className="px-3 py-1.5 text-start">{isAr ? 'البند / التصنيف' : 'Category'}</th>
+                                      <th className="px-3 py-1.5 text-end">{isAr ? 'الكمية' : 'Qty'}</th>
+                                      <th className="px-3 py-1.5 text-end">{isAr ? 'القيمة' : 'Amount'}</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-[var(--na-border-subtle)]">
+                                    {selectedPeriodSummary.matchingRecords.map((rec) => (
+                                      <tr key={rec.id}>
+                                        <td className="px-3 py-1.5">{String(rec.recordDate || '').slice(0, 10)}</td>
+                                        <td className="px-3 py-1.5">{rec.domain}</td>
+                                        <td className="px-3 py-1.5">{rec.category || '—'}</td>
+                                        <td className="px-3 py-1.5 text-end">{rec.metricQuantity ?? '—'}</td>
+                                        <td className="px-3 py-1.5 text-end font-semibold text-[var(--na-gold)]">
+                                          {rec.metricAmount ?? '—'}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </>
                     );
                   })()}
