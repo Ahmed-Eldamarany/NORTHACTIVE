@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { AppError, BadRequestError, HTTP_STATUS, NotFoundError } from '@northactive/shared';
-import { runInTenantContext } from '../../config/database.js';
+import { getPrismaClient, runInTenantContext } from '../../config/database.js';
 import { env } from '../../config/env.js';
 import { enqueueIngestionJob } from '../../config/queues.js';
 import { deleteObject, getObject, putObject } from '../../config/storage.js';
@@ -203,21 +203,21 @@ export class DataVaultService {
   static async deleteFile(ctx, fileId) {
     const record = await this.getFileById(ctx, fileId);
 
-    const removedRecords = await runInTenantContext(ctx, async (tx) => {
-      const deletedCount = await tx.$executeRaw`
-        DELETE FROM "public"."ingested_records"
-        WHERE "file_record_id" = ${fileId}::uuid
-          AND "workspace_id" = ${ctx.workspaceId}::uuid
-      `;
-      await tx.fileRecord.updateMany({
+    const removedRecords = await getPrismaClient().$executeRaw`
+      DELETE FROM "public"."ingested_records"
+      WHERE "file_record_id" = ${fileId}::uuid
+        AND "workspace_id" = ${ctx.workspaceId}::uuid
+    `;
+
+    await runInTenantContext(ctx, (tx) =>
+      tx.fileRecord.updateMany({
         where: { id: fileId, deletedAt: null },
         data: { deletedAt: new Date(), status: 'PURGED' }
-      });
-      return Number(deletedCount || 0);
-    });
+      })
+    );
 
     await deleteObject({ bucket: record.bucket, key: record.storageKey }).catch(() => {});
-    return { id: fileId, deleted: true, removedRecords };
+    return { id: fileId, deleted: true, removedRecords: Number(removedRecords || 0) };
   }
 
   /**
@@ -281,20 +281,23 @@ export class DataVaultService {
     return runInTenantContext(ctx, (tx) =>
       tx.$queryRaw`
         SELECT
-          "id",
-          "workspace_id" AS "workspaceId",
-          "file_record_id" AS "fileRecordId",
-          "domain"::text AS "domain",
-          "status"::text AS "status",
-          "total_rows" AS "totalRows",
-          "processed_rows" AS "processedRows",
-          "successful_rows" AS "successfulRows",
-          "failed_rows" AS "failedRows",
-          "error_message" AS "errorMessage",
-          "created_at" AS "createdAt",
-          "updated_at" AS "updatedAt"
-        FROM "public"."import_jobs"
-        ORDER BY "created_at" DESC
+          ij."id",
+          ij."workspace_id" AS "workspaceId",
+          ij."file_record_id" AS "fileRecordId",
+          ij."domain"::text AS "domain",
+          ij."status"::text AS "status",
+          ij."total_rows" AS "totalRows",
+          ij."processed_rows" AS "processedRows",
+          ij."successful_rows" AS "successfulRows",
+          ij."failed_rows" AS "failedRows",
+          ij."error_message" AS "errorMessage",
+          ij."created_at" AS "createdAt",
+          ij."updated_at" AS "updatedAt"
+        FROM "public"."import_jobs" ij
+        INNER JOIN "public"."file_records" fr
+          ON fr."id" = ij."file_record_id"
+        WHERE fr."deleted_at" IS NULL
+        ORDER BY ij."created_at" DESC
       `
     );
   }
