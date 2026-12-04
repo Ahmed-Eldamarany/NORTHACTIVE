@@ -7,7 +7,7 @@ import {
   runInWorkerContext
 } from '../config/database.js';
 import { getObjectBuffer } from '../config/storage.js';
-import { parseCsv, validateDomainRow } from './csv-parser.js';
+import { findFieldValue, parseCsv, parseFlexibleNumber, validateDomainRow } from './csv-parser.js';
 import { parseExcel } from './excel-parser.js';
 import { parsePdf } from './pdf-parser.js';
 
@@ -15,26 +15,76 @@ function sha256Hex(input) {
   return crypto.createHash('sha256').update(input).digest('hex');
 }
 
-function toFiniteNumber(val) {
-  if (val === undefined || val === null || val === '') return null;
-  const num = Number(val);
-  return Number.isFinite(num) ? num : null;
+function normalizeDateString(rawDate) {
+  if (typeof rawDate !== 'string') return null;
+  const trimmed = rawDate.trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
+    return trimmed.slice(0, 10);
+  }
+  const slashMatch = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(trimmed);
+  if (slashMatch) {
+    const [, first, second, year] = slashMatch;
+    const p1 = Number(first);
+    const p2 = Number(second);
+    const day = p1 > 12 ? p1 : p2 > 12 ? p2 : p1;
+    const month = p1 > 12 ? p2 : p2 > 12 ? p1 : p2;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
+  }
+  return null;
 }
 
 function extractNormalizedMetrics(rowData) {
-  const rawDate = rowData.date ?? rowData.order_date ?? rowData.created_at ?? null;
-  let recordDate = null;
-  if (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawDate.trim())) {
-    recordDate = rawDate.trim().slice(0, 10);
-  }
+  const rawDate = findFieldValue(rowData, [
+    'date',
+    'order_date',
+    'transaction_date',
+    'created_at',
+    'تاريخ',
+    'التاريخ',
+    'تاريخ_الطلب'
+  ]);
+  const recordDate = normalizeDateString(rawDate !== undefined ? String(rawDate) : null);
 
-  const categoryRaw =
-    rowData.category ?? rowData.sku ?? rowData.product ?? rowData.branch ?? rowData.name ?? null;
-  const category = categoryRaw !== null && categoryRaw !== '' ? String(categoryRaw).slice(0, 255) : null;
+  const categoryRaw = findFieldValue(rowData, [
+    'category',
+    'sku',
+    'product',
+    'product_name',
+    'item',
+    'item_name',
+    'branch',
+    'name',
+    'التصنيف',
+    'الفئة',
+    'المنتج',
+    'اسم_المنتج',
+    'الصنف',
+    'الفرع'
+  ]);
+  const category =
+    categoryRaw !== undefined && categoryRaw !== null && categoryRaw !== ''
+      ? String(categoryRaw).slice(0, 255)
+      : null;
 
-  const metricQuantity = toFiniteNumber(rowData.qty ?? rowData.quantity ?? rowData.stock);
-  const metricAmount = toFiniteNumber(
-    rowData.total ?? rowData.amount ?? rowData.revenue ?? rowData.price
+  const metricQuantity = parseFlexibleNumber(
+    findFieldValue(rowData, ['qty', 'quantity', 'units', 'count', 'stock', 'الكمية', 'العدد', 'المخزون'])
+  );
+  const metricAmount = parseFlexibleNumber(
+    findFieldValue(rowData, [
+      'total',
+      'total_amount',
+      'amount',
+      'revenue',
+      'sales',
+      'price',
+      'unit_price',
+      'الإجمالي',
+      'المبلغ',
+      'السعر',
+      'المبيعات'
+    ])
   );
 
   return { recordDate, category, metricQuantity, metricAmount };
