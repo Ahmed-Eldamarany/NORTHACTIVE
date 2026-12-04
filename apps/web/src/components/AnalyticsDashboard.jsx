@@ -4,6 +4,7 @@ import {
   BarChart3,
   CheckCircle2,
   Database,
+  Download,
   FileSpreadsheet,
   Kanban,
   List,
@@ -176,6 +177,36 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
     }
   ];
 
+  function handleExportCsv() {
+    if (!filteredRecords.length) return;
+    const headers = ['Date', 'Domain', 'Category', 'Quantity', 'Amount'];
+    const escapeCell = (val) => {
+      const str = String(val ?? '');
+      return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+    const lines = [
+      headers.join(','),
+      ...filteredRecords.map((r) =>
+        [
+          String(r.recordDate || '').slice(0, 10),
+          r.domain,
+          r.category || '',
+          r.metricQuantity ?? '',
+          r.metricAmount ?? ''
+        ]
+          .map(escapeCell)
+          .join(',')
+      )
+    ];
+    const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `northactive-analytics-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <section aria-labelledby="analytics-heading" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -238,6 +269,16 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
 
           <button
             type="button"
+            onClick={handleExportCsv}
+            disabled={filteredRecords.length === 0}
+            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-elevated)] px-3.5 py-1.5 text-sm font-medium text-[var(--na-text)] transition hover:border-[var(--na-gold)] disabled:opacity-45"
+          >
+            <Download className="h-3.5 w-3.5 text-[var(--na-gold)]" aria-hidden="true" />
+            <span>{isAr ? 'تصدير CSV' : 'Export CSV'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={loadAnalytics}
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-elevated)] px-3.5 py-1.5 text-sm font-medium text-[var(--na-text)] transition hover:border-[var(--na-gold)]"
           >
@@ -246,6 +287,39 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
           </button>
         </div>
       </div>
+
+      {!loading && overview.totalFiles === 0 && overview.totalRecords === 0 && (
+        <div className="na-glass-card rounded-2xl border-[var(--na-gold)]/40 p-5">
+          <h3 className="text-sm font-bold text-[var(--na-gold)]">
+            {isAr ? 'ابدأ تفعيل لوحة القيادة في 3 خطوات' : 'Activate Your Workspace in 3 Quick Steps'}
+          </h3>
+          <p className="mt-1 text-xs text-[var(--na-muted)]">
+            {isAr
+              ? 'مساحة العمل جديدة حالياً — ارفع أول شيت أو سجّل أول بيعة لتتحول المؤشرات تلقائياً.'
+              : 'Your workspace is ready — upload your first sheet or record a sale to light up live analytics.'}
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
+            <div className="rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] p-3">
+              <div className="font-bold text-[var(--na-text)]">1. {isAr ? 'Data Vault' : 'Data Vault'}</div>
+              <div className="mt-0.5 text-[var(--na-muted)]">
+                {isAr ? 'ارفع ملف Excel أو CSV أو PDF' : 'Upload Excel, CSV, or PDF'}
+              </div>
+            </div>
+            <div className="rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] p-3">
+              <div className="font-bold text-[var(--na-text)]">2. {isAr ? 'الفروع والمبيعات' : 'Operations & Commerce'}</div>
+              <div className="mt-0.5 text-[var(--na-muted)]">
+                {isAr ? 'أضف فرع ومنتجات ومخزون' : 'Add a branch, products & stock'}
+              </div>
+            </div>
+            <div className="rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] p-3">
+              <div className="font-bold text-[var(--na-text)]">3. {isAr ? 'المساعد الذكي' : 'AI Assistant'}</div>
+              <div className="mt-0.5 text-[var(--na-muted)]">
+                {isAr ? 'اسأل عن المبيعات والنواقص' : 'Ask about sales & low stock'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-500">

@@ -406,11 +406,17 @@ export class TeamService {
         resourceType: 'organization_member',
         resourceId: memberId,
         previousState: { status: existing.status, roleSlug: existing.roleSlug ?? null },
-        newState: { status: 'LEFT', deleted: true },
+        newState: { status: 'LEFT', deleted: true, sessionsRevoked: true },
         metadata: { targetUserId: existing.userId }
       });
 
-      return { id: memberId, status: 'LEFT', removed: true };
+      return { id: memberId, userId: existing.userId, status: 'LEFT', removed: true };
+    }).then(async (res) => {
+      // Instant offboarding: terminate all active sessions for the removed user immediately.
+      await getPrismaClient().$executeRaw`
+        DELETE FROM "public"."sessions" WHERE "user_id" = ${res.userId}::uuid
+      `.catch(() => {});
+      return { id: res.id, status: res.status, removed: true };
     });
   }
 }

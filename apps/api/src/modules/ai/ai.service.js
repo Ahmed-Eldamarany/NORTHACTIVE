@@ -28,12 +28,19 @@ function buildDeterministicAnswer(question, { summary, timeseries }) {
     };
   }
 
-  // 1. Low-stock / inventory question
+  // 1. Low-stock / inventory question (including Egyptian Arabic & business synonyms)
   if (
     q.includes('مخزون') ||
     q.includes('ناقص') ||
+    q.includes('نواقص') ||
+    q.includes('بضاعة') ||
+    q.includes('بضاعه') ||
+    q.includes('جرد') ||
+    q.includes('شورتدج') ||
     q.includes('قربت تخلص') ||
+    q.includes('خلص') ||
     q.includes('low stock') ||
+    q.includes('shortage') ||
     q.includes('inventory') ||
     q.includes('reorder')
   ) {
@@ -69,14 +76,21 @@ function buildDeterministicAnswer(question, { summary, timeseries }) {
     };
   }
 
-  // 2. Branch sales question
+  // 2. Branch sales / revenue / cash question (including Arabic & slang synonyms)
   if (
     q.includes('فرع') ||
     q.includes('فروع') ||
     q.includes('مبيعات') ||
+    q.includes('ايراد') ||
+    q.includes('إيراد') ||
+    q.includes('دخل') ||
+    q.includes('كاش') ||
+    q.includes('فلوس') ||
     q.includes('branch') ||
     q.includes('branches') ||
-    q.includes('sales')
+    q.includes('sales') ||
+    q.includes('revenue') ||
+    q.includes('cash')
   ) {
     if (salesByBranch.length > 0) {
       const topBranch = salesByBranch[0];
