@@ -3,18 +3,19 @@ import { motion } from 'framer-motion';
 import { Check, CreditCard, Crown, Loader2, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 
-const CURRENCY_RATES = {
-  SAR: { symbol: 'SAR', factor: 1 },
-  EGP: { symbol: 'EGP', factor: 13 },
-  USD: { symbol: 'USD', factor: 0.27 }
+const PLAN_PRICING = {
+  FREE: { EGP: 0, SAR: 0, USD: 0 },
+  STARTER: { EGP: 499, SAR: 99, USD: 29 },
+  PROFESSIONAL: { EGP: 1499, SAR: 299, USD: 79 },
+  ENTERPRISE: { EGP: 4999, SAR: 999, USD: 249 }
 };
 
-function formatPlanPrice(centsSar, currency, interval) {
-  if (!centsSar) return currency === 'USD' ? '$0' : `0 ${currency}`;
-  const sarAmount = centsSar / 100;
-  const { factor } = CURRENCY_RATES[currency] || CURRENCY_RATES.SAR;
-  const converted = Math.round(sarAmount * factor);
-  const formatted = converted.toLocaleString();
+function formatPlanPrice(planCode, centsFallback, currency, interval) {
+  const table = PLAN_PRICING[planCode];
+  const monthly = table ? table[currency] ?? Math.round((centsFallback || 0) / 100) : Math.round((centsFallback || 0) / 100);
+  if (!monthly) return currency === 'USD' ? '$0' : `0 ${currency}`;
+  const amount = interval === 'ANNUAL' ? monthly * 10 : monthly;
+  const formatted = amount.toLocaleString();
   if (currency === 'USD') {
     return `$${formatted}${interval === 'ANNUAL' ? '/yr' : '/mo'}`;
   }
@@ -217,18 +218,37 @@ export function BillingPanel({ ctx, lang = 'en' }) {
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
             {usageMeters.map((m) => {
+              const isOverLimit = m.used > m.max;
               const pct = Math.min(100, Math.round((m.used / Math.max(1, m.max)) * 100));
               return (
-                <div key={m.label} className="rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] p-3.5">
-                  <div className="flex items-center justify-between text-xs">
+                <div
+                  key={m.label}
+                  className={`rounded-xl border p-3.5 ${
+                    isOverLimit
+                      ? 'border-rose-500/45 bg-rose-500/10'
+                      : 'border-[var(--na-border)] bg-[var(--na-surface-subtle)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-[var(--na-muted)]">{m.label}</span>
-                    <span className="font-bold text-[var(--na-text)]">
-                      {m.used.toLocaleString()} / {m.max.toLocaleString()}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {isOverLimit && (
+                        <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-400">
+                          {isAr ? 'تجاوز الحد' : 'Over limit'}
+                        </span>
+                      )}
+                      <span className={`font-bold ${isOverLimit ? 'text-rose-400' : 'text-[var(--na-text)]'}`}>
+                        {m.used.toLocaleString()} / {m.max.toLocaleString()}
+                      </span>
+                    </div>
                   </div>
                   <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--na-surface-elevated)]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#F3D285] to-[#B88024]"
+                      className={`h-full rounded-full ${
+                        isOverLimit
+                          ? 'bg-gradient-to-r from-rose-400 to-rose-600'
+                          : 'bg-gradient-to-r from-[#F3D285] to-[#B88024]'
+                      }`}
                       style={{ width: `${Math.max(4, pct)}%` }}
                     />
                   </div>
@@ -275,7 +295,7 @@ export function BillingPanel({ ctx, lang = 'en' }) {
 
                   <div className="mt-4 flex items-baseline gap-1">
                     <span className="text-2xl font-extrabold text-[var(--na-gold)]">
-                      {formatPlanPrice(cents, currency, interval)}
+                      {formatPlanPrice(plan.code, cents, currency, interval)}
                     </span>
                     {cents > 0 && currency !== 'USD' && (
                       <span className="text-xs text-[var(--na-muted)]">
@@ -304,19 +324,21 @@ export function BillingPanel({ ctx, lang = 'en' }) {
                       </span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <Check
-                        className={`h-3.5 w-3.5 ${features.webhooks ? 'text-emerald-500' : 'text-[var(--na-muted)]/40'}`}
-                        aria-hidden="true"
-                      />
+                      {features.webhooks ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                      ) : (
+                        <X className="h-3.5 w-3.5 text-[var(--na-muted)]/60" aria-hidden="true" />
+                      )}
                       <span className={features.webhooks ? '' : 'text-[var(--na-muted)] line-through'}>
                         {isAr ? 'ربط المتاجر Webhooks' : 'Webhooks & Store Sync'}
                       </span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <Check
-                        className={`h-3.5 w-3.5 ${features.aiAssistant ? 'text-emerald-500' : 'text-[var(--na-muted)]/40'}`}
-                        aria-hidden="true"
-                      />
+                      {features.aiAssistant ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
+                      ) : (
+                        <X className="h-3.5 w-3.5 text-[var(--na-muted)]/60" aria-hidden="true" />
+                      )}
                       <span className={features.aiAssistant ? '' : 'text-[var(--na-muted)] line-through'}>
                         {isAr ? 'المساعد الذكي AI' : 'AI Business Assistant'}
                       </span>
@@ -392,6 +414,7 @@ export function BillingPanel({ ctx, lang = 'en' }) {
                   <span className="text-[var(--na-muted)]">{isAr ? 'الإجمالي' : 'Total'}</span>
                   <span className="text-lg font-extrabold text-[var(--na-gold)]">
                     {formatPlanPrice(
+                      checkoutPlan.code,
                       interval === 'ANNUAL' ? checkoutPlan.annualPriceCents : checkoutPlan.monthlyPriceCents,
                       currency,
                       interval

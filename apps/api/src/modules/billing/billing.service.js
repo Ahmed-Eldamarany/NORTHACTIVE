@@ -70,7 +70,7 @@ export class BillingService {
     for (const planDef of DEFAULT_PLANS) {
       await prisma.subscriptionPlan.upsert({
         where: { code: planDef.code },
-        update: {},
+        update: { features: planDef.features },
         create: planDef
       });
     }
