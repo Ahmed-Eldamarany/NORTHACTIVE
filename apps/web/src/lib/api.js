@@ -51,6 +51,8 @@ export const api = {
 
   listFiles: (ctx) =>
     request('/data-vault/files', ctx),
+  deleteFile: (ctx, fileId) =>
+    request(`/data-vault/files/${fileId}`, { ...ctx, method: 'DELETE' }),
   listImports: (ctx) =>
     request('/data-vault/imports', ctx),
   uploadFile: (ctx, file, domain) => {

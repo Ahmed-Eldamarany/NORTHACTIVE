@@ -183,20 +183,27 @@ export class DataVaultService {
   }
 
   /**
-   * Soft-deletes a file record and removes its object from MinIO.
+   * Soft-deletes a file record, rolls back its normalized analytics records,
+   * and removes its object from MinIO.
    */
   static async deleteFile(ctx, fileId) {
     const record = await this.getFileById(ctx, fileId);
 
-    await runInTenantContext(ctx, (tx) =>
-      tx.fileRecord.updateMany({
+    const removedRecords = await runInTenantContext(ctx, async (tx) => {
+      const deletedCount = await tx.$executeRaw`
+        DELETE FROM "public"."ingested_records"
+        WHERE "file_record_id" = ${fileId}::uuid
+          AND "workspace_id" = ${ctx.workspaceId}::uuid
+      `;
+      await tx.fileRecord.updateMany({
         where: { id: fileId, deletedAt: null },
         data: { deletedAt: new Date(), status: 'PURGED' }
-      })
-    );
+      });
+      return Number(deletedCount || 0);
+    });
 
     await deleteObject({ bucket: record.bucket, key: record.storageKey }).catch(() => {});
-    return { id: fileId, deleted: true };
+    return { id: fileId, deleted: true, removedRecords };
   }
 
   /**

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Clock, FileText, Loader2, RefreshCw, UploadCloud } from 'lucide-react';
+import { Clock, FileText, Loader2, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { api } from '../lib/api.js';
 
 const DOMAINS = ['SALES', 'INVENTORY', 'PRODUCTS', 'CUSTOMERS', 'SUPPLIERS'];
@@ -13,6 +13,7 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
   const [files, setFiles] = useState([]);
   const [imports, setImports] = useState([]);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -69,6 +70,31 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
       setError(err.message || 'Upload failed');
     } finally {
       setUploading(false);
+    }
+  }
+
+  async function handleDeleteFile(fileItem) {
+    const confirmed = window.confirm(
+      isAr
+        ? `هل تريد حذف "${fileItem.originalFilename}" والتراجع عن كل صفوفه من التحليلات؟`
+        : `Delete "${fileItem.originalFilename}" and roll back its imported rows from Analytics?`
+    );
+    if (!confirmed) return;
+    setDeletingId(fileItem.id);
+    setError('');
+    setMessage('');
+    try {
+      const res = await api.deleteFile(ctx, fileItem.id);
+      setMessage(
+        isAr
+          ? `تم حذف "${fileItem.originalFilename}" والتراجع عن ${res.removedRecords ?? 0} صف من التحليلات.`
+          : `Deleted "${fileItem.originalFilename}" and rolled back ${res.removedRecords ?? 0} analytics row(s).`
+      );
+      await loadVault();
+    } catch (err) {
+      setError(err.message || 'Delete failed');
+    } finally {
+      setDeletingId('');
     }
   }
 
@@ -184,9 +210,25 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
                   className="flex items-center justify-between gap-2 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5"
                 >
                   <span className="truncate font-medium text-[var(--na-text)]">{f.originalFilename}</span>
-                  <span className="shrink-0 text-xs text-[var(--na-muted)]">
-                    {f.status} • {f.sizeBytes} B
-                  </span>
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    <span className="text-xs text-[var(--na-muted)]">
+                      {f.status} • {f.sizeBytes} B
+                    </span>
+                    <button
+                      type="button"
+                      disabled={deletingId === f.id}
+                      onClick={() => handleDeleteFile(f)}
+                      title={isAr ? 'حذف الملف والتراجع عن بياناته' : 'Delete file & rollback data'}
+                      aria-label={isAr ? `حذف ${f.originalFilename}` : `Delete ${f.originalFilename}`}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 transition hover:bg-rose-500/20 disabled:opacity-50"
+                    >
+                      {deletingId === f.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
                 </li>
               ))
             )}
