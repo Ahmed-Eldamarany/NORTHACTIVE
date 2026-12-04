@@ -28,6 +28,19 @@ function formatCompactValue(val) {
   return String(Math.round(val));
 }
 
+function formatRecordLabel(rec) {
+  if (rec?.category) return rec.category;
+  const payload = rec?.payload;
+  if (payload && typeof payload === 'object') {
+    if (typeof payload.line === 'string' && payload.line.trim()) {
+      return payload.line.trim().slice(0, 60);
+    }
+    const firstText = Object.values(payload).find((v) => typeof v === 'string' && v.trim());
+    if (firstText) return firstText.trim().slice(0, 60);
+  }
+  return '-';
+}
+
 export function AnalyticsDashboard({ ctx, lang = 'en' }) {
   const isAr = lang === 'ar';
   const [domain, setDomain] = useState('');
@@ -819,7 +832,7 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                         </span>
                       </td>
                       <td data-label="Category" className="px-3 py-2.5 font-medium text-[var(--na-text)]">
-                        {rec.category || '-'}
+                        {formatRecordLabel(rec)}
                       </td>
                       <td data-label="Quantity" className="px-3 py-2.5 text-[var(--na-muted)]">
                         {rec.metricQuantity ?? '-'}

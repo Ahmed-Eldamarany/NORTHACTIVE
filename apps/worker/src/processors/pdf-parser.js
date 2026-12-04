@@ -61,7 +61,7 @@ function tryParseTable(lines) {
       .filter((c, idx, arr) => !(c === '' && (idx === 0 || idx === arr.length - 1)));
 
     if (cells.length < 2) {
-      return null;
+      continue;
     }
 
     const data = {};
@@ -71,6 +71,8 @@ function tryParseTable(lines) {
     }
     rows.push({ rowNumber: i + 2, data });
   }
+
+  if (rows.length === 0) return null;
 
   return { headers: rawHeaders, rows };
 }
