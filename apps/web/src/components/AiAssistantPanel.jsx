@@ -95,8 +95,8 @@ export function AiAssistantPanel({ ctx, lang = 'en' }) {
               transition={{ duration: 0.25 }}
               className={`rounded-xl p-3.5 text-sm ${
                 msg.role === 'user'
-                  ? 'ml-auto max-w-xl border border-[var(--na-gold)]/40 bg-[#E2B055]/15 text-[var(--na-text)]'
-                  : 'mr-auto max-w-2xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] text-[var(--na-text)]'
+                  ? 'ms-auto max-w-xl border border-[var(--na-gold)]/40 bg-[#E2B055]/15 text-[var(--na-text)]'
+                  : 'me-auto max-w-2xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] text-[var(--na-text)]'
               }`}
             >
               <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[var(--na-gold)] uppercase">

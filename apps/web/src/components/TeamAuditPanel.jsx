@@ -374,7 +374,7 @@ export function TeamAuditPanel({ ctx, lang = 'en' }) {
               {isAr ? 'لا توجد أحداث تدقيق مسجلة بعد.' : 'No audit events recorded yet.'}
             </p>
           ) : (
-            <ul className="mt-4 max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
+            <ul className="mt-4 max-h-[420px] space-y-2.5 overflow-y-auto pe-1">
               {auditLogs.map((log) => {
                 const action = log.action || 'EVENT';
                 const resourceType = log.resourceType || log.resource_type || 'system';
