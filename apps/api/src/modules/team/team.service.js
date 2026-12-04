@@ -414,7 +414,7 @@ export class TeamService {
     }).then(async (res) => {
       // Instant offboarding: terminate all active sessions for the removed user immediately.
       await getPrismaClient().$executeRaw`
-        DELETE FROM "public"."sessions" WHERE "user_id" = ${res.userId}::uuid
+        DELETE FROM "public"."user_sessions" WHERE "user_id" = ${res.userId}::uuid
       `.catch(() => {});
       return { id: res.id, status: res.status, removed: true };
     });
