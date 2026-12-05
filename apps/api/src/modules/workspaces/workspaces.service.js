@@ -79,7 +79,7 @@ export class WorkspacesService {
    */
   static async createWorkspace(ctx, data) {
     try {
-      return await runInTenantContext(ctx, (tx) =>
+      return await runInTenantContext({ ...ctx, workspaceId: null }, (tx) =>
         tx.workspace.create({
           data: {
             organizationId: ctx.orgId,
