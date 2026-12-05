@@ -57,9 +57,9 @@ export function OperationsPanel({ ctx, lang = 'en', onWorkspaceCreated }) {
     setError('');
     try {
       const [inventoryList, salesList, transfersList, connectionsList] = await Promise.all([
-        api.getInventory(ctx).catch(() => []),
-        api.getSales(ctx).catch(() => []),
-        api.getTransfers(ctx).catch(() => []),
+        api.listInventory(ctx).catch(() => []),
+        api.listSales(ctx).catch(() => []),
+        api.listTransfers(ctx).catch(() => []),
         api.getConnectConnections(ctx).catch(() => [])
       ]);
 
