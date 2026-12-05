@@ -133,7 +133,7 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
         initial={{ opacity: 0, y: 22 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        className="na-glass-card relative overflow-hidden rounded-3xl p-8 sm:p-10 lg:col-span-7"
+        className="na-glass-card relative overflow-hidden rounded-3xl p-6 sm:p-7 lg:col-span-7"
       >
         {/* Breathing warm champagne-gold ambient orb */}
         <div
@@ -151,8 +151,8 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
         </div>
 
         {/* Sculpted N Monogram + Wordmark */}
-        <div className="mt-7">
-          <BrandLogo size={54} showWordmark={false} animated />
+        <div className="mt-4">
+          <BrandLogo size={46} showWordmark={false} animated />
           <motion.h1
             dir="ltr"
             initial={{ opacity: 0, y: 10 }}

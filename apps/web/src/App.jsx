@@ -172,7 +172,12 @@ export default function App() {
           )}
         </header>
 
-        <main id="main-content" className="mx-auto flex w-full max-w-6xl flex-1 items-center px-6 py-8">
+        <main
+          id="main-content"
+          className={`mx-auto flex w-full max-w-6xl flex-1 items-center px-6 ${
+            !session ? 'py-4' : 'py-6'
+          }`}
+        >
           {!session ? (
             <LoginView onAuthenticated={handleAuthenticated} lang={lang} />
           ) : !tenantCtx ? (
