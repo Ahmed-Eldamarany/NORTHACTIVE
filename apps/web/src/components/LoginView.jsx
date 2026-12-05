@@ -158,7 +158,7 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.12, duration: 0.45 }}
-            className="mt-5 w-fit text-3xl font-extrabold tracking-[0.08em] sm:text-5xl"
+            className="mt-3 w-fit text-3xl font-extrabold tracking-[0.08em] sm:text-4xl"
           >
             <span className="text-[var(--na-text)]">NORTH</span>
             <span className="bg-gradient-to-r from-[#D49B38] via-[#B87D1E] to-[#986210] bg-clip-text text-transparent">
@@ -181,7 +181,7 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
 
         {/* Interactive 5 Operational Pillars with smooth gliding highlight */}
         <div
-          className="mt-6 space-y-3"
+          className="mt-4 space-y-2"
           onMouseEnter={() => setIsPillarHovered(true)}
           onMouseLeave={() => setIsPillarHovered(false)}
         >
@@ -242,8 +242,8 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
         </div>
 
         {/* Rich Animated Architectural Skyline & Golden Trajectory */}
-        <div className="mt-6">
-          <svg viewBox="0 0 560 148" fill="none" aria-hidden="true" className="w-full">
+        <div className="mt-3">
+          <svg viewBox="0 0 560 148" fill="none" aria-hidden="true" className="max-h-24 w-full">
             <defs>
               <linearGradient id="naHorizonGlow" x1="0" y1="128" x2="560" y2="128" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stopColor="var(--na-gold)" stopOpacity="0.06" />

@@ -175,7 +175,7 @@ export default function App() {
         <main
           id="main-content"
           className={`mx-auto flex w-full max-w-6xl flex-1 items-center px-6 ${
-            !session ? 'py-4' : 'py-6'
+            !session ? 'py-2' : 'py-6'
           }`}
         >
           {!session ? (
@@ -222,7 +222,7 @@ export default function App() {
           )}
         </main>
 
-        <footer className="border-t border-[var(--na-border)] bg-[var(--na-bg)] px-6 py-4 text-center text-xs tracking-[0.18em] text-[var(--na-muted)] uppercase">
+        <footer className="border-t border-[var(--na-border)] bg-[var(--na-bg)] px-6 py-2.5 text-center text-xs tracking-[0.18em] text-[var(--na-muted)] uppercase">
           {isAr
             ? 'NORTHACTIVE • ما وراء إدارة الأعمال.. نحو الذكاء التنفيذي'
             : 'NORTHACTIVE • Beyond Business. Into Intelligence.'}
