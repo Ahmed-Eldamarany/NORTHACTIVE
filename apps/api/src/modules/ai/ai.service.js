@@ -81,6 +81,43 @@ function parseTimeRange(question) {
   if (q.includes('الربع الرابع') || /\bq4\b/.test(q) || q.includes('fourth quarter')) {
     return { labelAr: `الربع الرابع ${year}`, labelEn: `Q4 ${year}`, start: makeUtc(year, 9), end: makeUtc(year + 1, 0) };
   }
+  if (
+    q.includes('اخر شهر') ||
+    q.includes('آخر شهر') ||
+    q.includes('الشهر الاخير') ||
+    q.includes('الشهر الأخير') ||
+    q.includes('اخر 30 يوم') ||
+    q.includes('آخر 30 يوم') ||
+    q.includes('past month') ||
+    q.includes('past 30 days') ||
+    q.includes('last 30 days')
+  ) {
+    const end = new Date(now.getTime() + 86400000);
+    const start = new Date(now.getTime() - 30 * 86400000);
+    return { labelAr: 'آخر 30 يوم (آخر شهر)', labelEn: 'Last 30 Days', start, end };
+  }
+  if (
+    q.includes('اخر اسبوع') ||
+    q.includes('آخر اسبوع') ||
+    q.includes('اخر أسبوع') ||
+    q.includes('آخر أسبوع') ||
+    q.includes('اخر 7 ايام') ||
+    q.includes('آخر 7 أيام') ||
+    q.includes('last week') ||
+    q.includes('past 7 days')
+  ) {
+    const end = new Date(now.getTime() + 86400000);
+    const start = new Date(now.getTime() - 7 * 86400000);
+    return { labelAr: 'آخر 7 أيام (آخر أسبوع)', labelEn: 'Last 7 Days', start, end };
+  }
+  if (
+    (q.includes('النهارده') || q.includes('النهاردة') || q.includes('اليوم') || q.includes('today')) &&
+    /(مبيع|ارباح|أرباح|ربح|ايراد|إيراد|sales|revenue|profit)/.test(q)
+  ) {
+    const start = makeUtc(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const end = makeUtc(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    return { labelAr: 'اليوم', labelEn: 'Today', start, end };
+  }
   if (q.includes('الشهر الماضي') || q.includes('الشهر اللي فات') || q.includes('last month')) {
     const start = makeUtc(now.getUTCFullYear(), now.getUTCMonth() - 1, 1);
     const end = makeUtc(now.getUTCFullYear(), now.getUTCMonth(), 1);

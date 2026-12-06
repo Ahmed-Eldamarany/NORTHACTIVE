@@ -59,8 +59,8 @@ export function AnalyticsDecisionChat({ ctx, lang = 'en', pageContext }) {
         ) : (
           <p className="text-xs text-[var(--na-muted)]">
             {isAr
-              ? 'من «بحوث العمليات» قارن البطاقات الأربعة واضغط «اعتماد هذا الحل» بعد ما تفهم الفرق.'
-              : 'In OR Optimizer, compare the four cards and press “Adopt this plan” once the tradeoff is clear.'}
+              ? 'من «بحوث العمليات» راجع الحل الرياضي الأمثل وتحليل الحساسية وأسعار الظل لاتخاذ القرار الدقيق.'
+              : 'Open OR Optimizer to review the exact Simplex LP solution, Sensitivity Analysis, and Shadow Prices.'}
           </p>
         )}
       </div>
