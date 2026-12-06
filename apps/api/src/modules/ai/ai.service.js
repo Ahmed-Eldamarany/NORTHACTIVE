@@ -346,10 +346,61 @@ function searchUploadedFiles(question, sheets = []) {
   return matches;
 }
 
+function buildConversationalTurn(question, knowledge) {
+  const ar = isArabicText(question);
+  const q = String(question || '').trim().toLowerCase();
+  const { branches, staff, sheets, summary } = knowledge;
+  const liveSalesAmount = summary?.commerce?.liveSalesAmount ?? 0;
+
+  if (/^(اهلا|أهلا|ازيك|عامل ايه|السلام عليكم|صباح الخير|مساء الخير|هاي|مرحبا|hi|hello|hey|good morning|good evening)[\s!؟?.,]*$/i.test(q) || (q.length <= 24 && /(ازيك|عامل ايه|السلام عليكم|صباح الخير|مساء الخير|how are you)/.test(q))) {
+    return {
+      answer: ar
+        ? `أهلاً بك! أنا مساعد NORTHACTIVE الذكي، متصل الآن ببياناتك الحية (${branches.length} فروع، ${staff.length} أعضاء، و${sheets.length} ملفات/شيتات بإجمالي مبيعات حية ${liveSalesAmount.toLocaleString()}).\nتحب نتكلم عن إيه النهاردة؟ تقدر تسألني عن أداء أي فرع، مقارنة الفروع، أرباح فترة معينة، النواقص، أو حتى محتوى أي شيت أو PDF.`
+        : `Hello! I'm your NORTHACTIVE AI Copilot, connected live to your ${branches.length} branches, ${staff.length} staff, and ${sheets.length} uploaded files (${liveSalesAmount.toLocaleString()} live sales).\nWhat would you like to explore today? Ask about any branch, compare performance, check time-range revenue, low stock, or search inside your sheets & PDFs.`,
+      citations: ['conversational-greeting']
+    };
+  }
+
+  if (/^(شكرا|شكراً|تسلم|ممتاز|تمام|حلو|عاش|thanks|thank you|great|awesome|cool|ok)[\s!؟?.,]*$/i.test(q)) {
+    return {
+      answer: ar
+        ? 'العفو! تحت أمرك في أي وقت. لو حابب نراجع خطوة تانية أو نحلل قرار من بحوث العمليات، قولي فوراً.'
+        : "You're welcome! Let me know whenever you want to analyze another branch, sheet, or Operations Research decision.",
+      citations: ['conversational-ack']
+    };
+  }
+
+  if (/(انت مين|مين انت|بتعمل ايه|تقدر تساعدني|تعرف تعمل ايه|who are you|what can you do|help me)/.test(q)) {
+    return {
+      answer: ar
+        ? `أنا المساعد التنفيذي لنظام NORTHACTIVE. أقدر أساعدك بشكل عملي في:\n• متابعة ومقارنة الفروع (${branches.length} فروع) ومعرفة مدير وطاقم وبصمة كل فرع.\n• تحليل المبيعات والأرباح لأي فترة زمنية (آخر شهر، آخر أسبوع، H1/H2، أو أفضل يوم).\n• قراءة والبحث داخل الشيتات والـ PDFs المرفوعة في Data Vault.\n• تحليل الأداء واقتراح قرارات تنفيذية مبنية على المخزون والسيولة.`
+        : `I am the NORTHACTIVE Executive AI Copilot. I can help you:\n• Monitor & compare your ${branches.length} branches (managers, staff, biometric attendance, stock).\n• Analyze sales & revenue for any period (last 30 days, H1/H2, best/worst day).\n• Read and search inside uploaded Excel, CSV, and PDF files.\n• Analyze performance bottlenecks and recommend actionable decisions.`,
+      citations: ['copilot-capabilities']
+    };
+  }
+
+  return null;
+}
+
+function resolveBranchFromHistory(question, recentChat = [], branches = []) {
+  const q = String(question || '').toLowerCase();
+  if (/(كام|كم|عدد|يوم|شيت|ملف|pdf|كل الفروع|جميع الفروع|how many|all branches|best day)/.test(q)) {
+    return null;
+  }
+  const isFollowUp = /(مخزونه|موظفينه|مبيعاته|مديره|وضعه|اخباره|أخباره|الباقي|بتاعه|فيه|عنده|its stock|its staff|its sales|its manager|that branch)/.test(q);
+  if (!isFollowUp) return null;
+
+  for (let i = recentChat.length - 1; i >= 0; i--) {
+    const found = findMentionedBranch(recentChat[i]?.content || '', branches);
+    if (found) return found;
+  }
+  return null;
+}
+
 function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
   const ar = isArabicText(question);
   const q = question.toLowerCase();
-  const { summary, timeseries = [], profile, branches, staff, attendance, products, inventory = [], sheets, customers } = knowledge;
+  const { summary, timeseries = [], profile, branches, staff, attendance, products, inventory = [], sheets, customers, recentChat = [] } = knowledge;
   const { overview, byDomain, topCategories } = summary;
   const commerce = summary.commerce || {};
   const salesByBranch = commerce.salesByBranch || [];
@@ -363,6 +414,30 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
         ? `تم فهم وحفظ هذه المعلومة في ذاكرة المساعد الذكي: "${learnedNote}". سأعتمد عليها مع بيانات ${branches.length} فروع و${products.length} منتجات و${sheets.length} ملفات في تحليلاتي القادمة.`
         : `Got it — I saved this to the Business Brain: "${learnedNote}". I will combine it with your ${branches.length} branches, ${products.length} products, and ${sheets.length} files in future answers.`,
       citations: ['workspace_ai_profiles.learned_notes', `branches=${branches.length}`, `products=${products.length}`]
+    };
+  }
+
+  const chatTurn = buildConversationalTurn(question, knowledge);
+  if (chatTurn) return chatTurn;
+
+  // Branch comparison ("قارن بين الفروع", "compare branches")
+  if (
+    (q.includes('قارن') || q.includes('مقارن') || q.includes('الفرق بين') || q.includes('compare')) &&
+    (q.includes('فرع') || q.includes('فروع') || q.includes('branch'))
+  ) {
+    const rows = branches.map((b) => {
+      const s = salesByBranch.find((x) => x.branchId === b.id);
+      const invCount = inventory.filter((i) => i.branchId === b.id).reduce((acc, i) => acc + Number(i.quantity || 0), 0);
+      const staffCount = staff.filter((m) => m.branchId === b.id).length;
+      return ar
+        ? `• ${b.name} (${b.code}): مبيعات ${s ? `${s.totalAmount} (${s.orderCount} طلب)` : '0'} | مخزون ${invCount} قطعة | طاقم ${staffCount} | المدير: ${b.managerName || 'غير معين'}`
+        : `• ${b.name} (${b.code}): Sales ${s ? `${s.totalAmount} (${s.orderCount} orders)` : '0'} | Stock ${invCount} units | Staff ${staffCount} | Manager: ${b.managerName || 'Unassigned'}`;
+    });
+    return {
+      answer: ar
+        ? `مقارنة شاملة بين الفروع (${branches.length}):\n${rows.join('\n')}`
+        : `Branch Comparison (${branches.length} branches):\n${rows.join('\n')}`,
+      citations: branches.map((b) => b.code)
     };
   }
 
@@ -467,8 +542,8 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
     };
   }
 
-  // 0. Specific Branch Query (e.g. "فرع جدة", "DMM-03", "Jeddah branch")
-  const mentionedBranch = findMentionedBranch(question, branches);
+  // 0. Specific Branch Query (explicit or follow-up from conversation history)
+  const mentionedBranch = findMentionedBranch(question, branches) || resolveBranchFromHistory(question, recentChat, branches);
   if (mentionedBranch) {
     const brStaff = staff.filter((m) => m.branchId === mentionedBranch.id);
     const brAttendance = attendance.filter((a) => a.branchId === mentionedBranch.id);

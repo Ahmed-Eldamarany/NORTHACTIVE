@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Bot,
@@ -36,6 +36,7 @@ const SUGGESTED_QUESTIONS_EN = [
 
 export function AiAssistantPanel({ ctx, lang = 'en' }) {
   const isAr = lang === 'ar';
+  const chatEndRef = useRef(null);
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState([]);
   const [insights, setInsights] = useState({ branchesCount: 0, staffCount: 0, filesCount: 0, attendanceCount: 0 });
@@ -83,6 +84,10 @@ export function AiAssistantPanel({ ctx, lang = 'en' }) {
     loadContext();
   }, [loadContext]);
 
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, [messages, loading]);
+
   async function handleSaveBrain(e) {
     e.preventDefault();
     setSavingProfile(true);
@@ -122,11 +127,12 @@ export function AiAssistantPanel({ ctx, lang = 'en' }) {
     setLoading(true);
     setError('');
     setNotice('');
+    setQuestion('');
+    setMessages((prev) => [...prev, { role: 'user', text: trimmed }]);
     try {
       const result = await api.queryAi(ctx, { question: trimmed });
       setMessages((prev) => [
         ...prev,
-        { role: 'user', text: trimmed },
         {
           role: 'assistant',
           text: result.answer,
@@ -140,7 +146,6 @@ export function AiAssistantPanel({ ctx, lang = 'en' }) {
           { note: result.learnedNote, createdAt: new Date().toISOString() }
         ]);
       }
-      setQuestion('');
     } catch (err) {
       setError(err.message || 'AI query failed');
     } finally {
@@ -331,7 +336,7 @@ export function AiAssistantPanel({ ctx, lang = 'en' }) {
         </div>
       )}
 
-      <div className="na-glass-card min-h-[260px] space-y-3 rounded-2xl p-5">
+      <div className="na-glass-card max-h-[460px] min-h-[260px] space-y-3 overflow-y-auto rounded-2xl p-5">
         {loadingContext ? (
           <div className="flex items-center gap-2 text-sm text-[var(--na-muted)]">
             <Loader2 className="h-4 w-4 animate-spin text-[var(--na-gold)]" />
@@ -389,6 +394,13 @@ export function AiAssistantPanel({ ctx, lang = 'en' }) {
             </motion.div>
           ))
         )}
+        {loading && (
+          <div className="me-auto flex max-w-xs items-center gap-2 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5 text-xs text-[var(--na-muted)]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--na-gold)]" />
+            <span>{isAr ? 'جاري التحليل والرد...' : 'Analyzing & replying...'}</span>
+          </div>
+        )}
+        <div ref={chatEndRef} />
       </div>
 
       <form
