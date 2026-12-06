@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "NORTHACTIVE — Business Operations & Data Intelligence OS",
+  "author": "Ahmed ElDamarany",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -20,6 +21,7 @@
     "format:check": "prettier --check .",
     "prisma:validate": "node -r dotenv/config ./node_modules/prisma/build/index.js validate --schema=apps/api/prisma/schema.prisma",
     "prisma:generate": "node -r dotenv/config ./node_modules/prisma/build/index.js generate --schema=apps/api/prisma/schema.prisma",
+    "prisma:seed": "node -r dotenv/config apps/api/prisma/seed.js",
     "test": "npm --workspaces --if-present run test"
   },
   "devDependencies": {

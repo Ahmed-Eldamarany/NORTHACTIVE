@@ -40,13 +40,28 @@ export class DataVaultController {
         req.params.fileId
       );
       res.setHeader('Content-Type', record.mimeType || 'application/octet-stream');
-      res.setHeader('Content-Disposition', `attachment; filename="${record.originalFilename}"`);
+      const encodedName = encodeURIComponent(record.originalFilename || 'download');
+      const dispositionType = req.query.inline === '1' ? 'inline' : 'attachment';
+      res.setHeader(
+        'Content-Disposition',
+        `${dispositionType}; filename="${encodedName}"; filename*=UTF-8''${encodedName}`
+      );
       if (typeof stream?.pipe === 'function') {
         stream.pipe(res);
         return;
       }
       const bytes = await stream.transformToByteArray();
       return res.status(HTTP_STATUS.OK).send(Buffer.from(bytes));
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  static async preview(req, res, next) {
+    try {
+      const sheet = typeof req.query.sheet === 'string' ? req.query.sheet : undefined;
+      const preview = await DataVaultService.previewFile(req.tenantContext, req.params.fileId, { sheet });
+      return res.status(HTTP_STATUS.OK).json({ status: 'ok', data: preview });
     } catch (err) {
       return next(err);
     }

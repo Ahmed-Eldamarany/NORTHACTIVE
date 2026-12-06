@@ -139,13 +139,22 @@ describe('Multi-Branch Operations API (/api/v1/branches)', () => {
       .send({ name: 'Unauthorized', code: 'UNAUTH-1' });
     assert.equal(empCreate.status, 403);
 
-    // Manager can update branch status
+    // Manager can update branch status and branch profile (manager, phone, address)
     const updRes = await request(app)
       .patch(`/api/v1/branches/${br1Res.body.data.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .set('X-Organization-Id', org.id)
-      .send({ status: 'INACTIVE' });
+      .send({
+        status: 'INACTIVE',
+        managerMemberId: adminMember.id,
+        phone: '+966501112233',
+        address: 'King Fahd Rd, Riyadh'
+      });
     assert.equal(updRes.status, 200);
     assert.equal(updRes.body.data.status, 'INACTIVE');
+    assert.equal(updRes.body.data.managerMemberId, adminMember.id);
+    assert.equal(updRes.body.data.managerName, 'Branch Admin');
+    assert.equal(updRes.body.data.phone, '+966501112233');
+    assert.equal(updRes.body.data.address, 'King Fahd Rd, Riyadh');
   });
 });

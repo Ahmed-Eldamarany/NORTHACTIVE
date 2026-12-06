@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const CONNECT_PROVIDERS = ['shopify', 'woocommerce', 'salla', 'zid', 'custom'];
+export const CONNECT_PROVIDERS = ['shopify', 'woocommerce', 'salla', 'zid', 'biometric', 'custom'];
 export const WEBHOOK_EVENT_STATUSES = ['received', 'processed', 'failed', 'ignored'];
 
 export const createConnectionSchema = z.object({

@@ -9,17 +9,21 @@ import {
   Kanban,
   List,
   RefreshCw,
+  Scale,
   Search,
   TrendingUp
 } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { AnalyticsDecisionChat } from './AnalyticsDecisionChat.jsx';
+import { OperationsResearchPanel } from './OperationsResearchPanel.jsx';
 
 const DOMAINS = ['', 'SALES', 'INVENTORY', 'PRODUCTS', 'CUSTOMERS', 'SUPPLIERS'];
 
 const VIEWS = [
   { id: 'graphs', labelEn: 'Graphs', labelAr: 'رسوم بيانية', icon: BarChart3 },
   { id: 'list', labelEn: 'List', labelAr: 'قائمة', icon: List },
-  { id: 'kanban', labelEn: 'Kanban', labelAr: 'بطاقات', icon: Kanban }
+  { id: 'kanban', labelEn: 'Kanban', labelAr: 'بطاقات', icon: Kanban },
+  { id: 'optimizer', labelEn: 'OR Optimizer', labelAr: 'بحوث العمليات', icon: Scale }
 ];
 
 function formatCompactValue(val) {
@@ -54,6 +58,8 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
   const [timeseries, setTimeseries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [focus, setFocus] = useState(null);
+  const [decision, setDecision] = useState(null);
 
   const loadAnalytics = useCallback(async () => {
     setLoading(true);
@@ -190,6 +196,46 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
     }
   ];
 
+  const pageContext = useMemo(() => {
+    const top = summary?.topCategories?.[0];
+    return {
+      view: viewMode,
+      ...(domain ? { domain } : {}),
+      totalValue: Number(totalAmount || 0),
+      totalRecords: Number(overview.totalRecords || 0),
+      ...(top
+        ? { topCategory: String(top.category || ''), topCategoryAmount: Number(top.totalAmount || 0) }
+        : {}),
+      ...(focus?.label ? { focusLabel: focus.label, focusDetail: focus.detail || '' } : {}),
+      ...(decision?.adoptedId ? { chosenScenario: decision.adoptedId } : {}),
+      ...(decision?.scenarios?.length
+        ? {
+            scenarios: decision.scenarios.map((row) => ({
+              id: row.id,
+              label: row.label,
+              profit: Number(row.profit || 0),
+              revenue: Number(row.revenue || 0),
+              budgetUsed: Number(row.budgetUsed || 0),
+              cashBudget: Number(row.cashBudget || 0),
+              fulfillmentPct: Number(row.fulfillmentPct || 0),
+              ...(row.note ? { note: row.note } : {})
+            }))
+          }
+        : {})
+    };
+  }, [viewMode, domain, totalAmount, overview.totalRecords, summary, focus, decision]);
+
+  useEffect(() => {
+    if (!selectedPeriodSummary) return;
+    const topName = selectedPeriodSummary.categories[0]?.name;
+    setFocus({
+      label: selectedPeriodSummary.fullLabel,
+      detail: isAr
+        ? `قيمة ${Number(selectedPeriodSummary.totalAmount || 0).toLocaleString()} من ${selectedPeriodSummary.matchingRecords.length} سجل${topName ? `، وأعلى بند فيها ${topName}` : ''}.`
+        : `Worth ${Number(selectedPeriodSummary.totalAmount || 0).toLocaleString()} across ${selectedPeriodSummary.matchingRecords.length} records${topName ? `, led by ${topName}` : ''}.`
+    });
+  }, [selectedPeriodSummary, isAr]);
+
   function handleExportCsv() {
     if (!filteredRecords.length) return;
     const headers = ['Date', 'Domain', 'Category', 'Quantity', 'Amount'];
@@ -229,8 +275,8 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
           </h2>
           <p className="text-sm text-[var(--na-muted)]">
             {isAr
-              ? 'مؤشرات لحظية معزولة تماماً على مستوى مساحة العمل.'
-              : 'Real-time metrics isolated to your active workspace.'}
+              ? 'استكشف الأرقام، افهم الفرق بين الحلول، واعتمد الخطة المناسبة لمساحة العمل.'
+              : 'Explore the numbers, compare the plans, and adopt the one that fits this workspace.'}
           </p>
         </div>
 
@@ -301,6 +347,8 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
         </div>
       </div>
 
+      <AnalyticsDecisionChat ctx={ctx} lang={lang} pageContext={pageContext} />
+
       {!loading && overview.totalFiles === 0 && overview.totalRecords === 0 && (
         <div className="na-glass-card rounded-2xl border-[var(--na-gold)]/40 p-5">
           <h3 className="text-sm font-bold text-[var(--na-gold)]">
@@ -345,20 +393,27 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
         {kpis.map((kpi, idx) => {
           const Icon = kpi.icon;
           return (
-            <motion.div
+            <motion.button
+              type="button"
               key={kpi.label}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.05, duration: 0.3 }}
               whileHover={{ y: -2 }}
-              className="na-glass-card rounded-2xl p-4 transition"
+              onClick={() =>
+                setFocus({
+                  label: kpi.label,
+                  detail: isAr ? `القيمة الظاهرة: ${kpi.value}.` : `Visible value: ${kpi.value}.`
+                })
+              }
+              className="na-glass-card rounded-2xl p-4 text-start transition"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold tracking-wider text-[var(--na-muted)] uppercase">{kpi.label}</span>
                 <Icon className="h-4 w-4 text-[var(--na-gold)]" aria-hidden="true" />
               </div>
               <div className={`mt-2.5 text-2xl font-bold ${kpi.tone}`}>{kpi.value}</div>
-            </motion.div>
+            </motion.button>
           );
         })}
       </div>
@@ -717,10 +772,19 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                     return summary.topCategories.map((cat) => {
                       const pct = Math.max(8, Math.round((cat.totalAmount / maxCat) * 100));
                       return (
-                        <li
-                          key={cat.category}
-                          className="rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5 text-sm"
-                        >
+                        <li key={cat.category}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFocus({
+                                label: cat.category,
+                                detail: isAr
+                                  ? `قيمة التصنيف ${Number(cat.totalAmount || 0).toLocaleString()} من ${cat.recordCount ?? cat.count ?? ''} سجل.`
+                                  : `Category value ${Number(cat.totalAmount || 0).toLocaleString()}.`
+                              })
+                            }
+                            className="w-full rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5 text-start text-sm transition hover:border-[var(--na-gold)]"
+                          >
                           <div className="flex items-center justify-between gap-2">
                             <span className="truncate font-medium text-[var(--na-text)]">{cat.category}</span>
                             <span className="font-semibold text-[var(--na-gold)]">{cat.totalAmount.toLocaleString()}</span>
@@ -731,6 +795,7 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
                               style={{ width: `${pct}%` }}
                             />
                           </div>
+                          </button>
                         </li>
                       );
                     });
@@ -782,8 +847,8 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
         )}
       </AnimatePresence>
 
-      {/* Searchable Normalized Records Table (always visible in List view, and below Graphs) */}
-      {viewMode !== 'kanban' && (
+      {/* Searchable Normalized Records Table (visible in Graphs & List views only) */}
+      {(viewMode === 'graphs' || viewMode === 'list') && (
         <div className="na-glass-card rounded-2xl p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <span id="records-table-caption" className="text-sm font-semibold text-[var(--na-text)]">
@@ -847,6 +912,10 @@ export function AnalyticsDashboard({ ctx, lang = 'en' }) {
             </table>
           </div>
         </div>
+      )}
+
+      {viewMode === 'optimizer' && (
+        <OperationsResearchPanel ctx={ctx} lang={lang} onDecisionChange={setDecision} />
       )}
     </section>
   );

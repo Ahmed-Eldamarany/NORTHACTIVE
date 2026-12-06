@@ -51,6 +51,27 @@ export const api = {
 
   listFiles: (ctx) =>
     request('/data-vault/files', ctx),
+  previewFile: (ctx, fileId, sheet) =>
+    request(`/data-vault/files/${fileId}/preview${sheet ? `?sheet=${encodeURIComponent(sheet)}` : ''}`, ctx),
+  downloadFile: async (ctx, fileId, filename = 'download') => {
+    const headers = {};
+    if (ctx?.token) headers['Authorization'] = `Bearer ${ctx.token}`;
+    if (ctx?.orgId) headers['X-Organization-Id'] = ctx.orgId;
+    if (ctx?.workspaceId) headers['X-Workspace-Id'] = ctx.workspaceId;
+    const res = await fetch(`${API_BASE}/data-vault/files/${fileId}/download`, { headers });
+    if (!res.ok) {
+      throw new Error(`Download failed (${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
   deleteFile: (ctx, fileId) =>
     request(`/data-vault/files/${fileId}`, { ...ctx, method: 'DELETE' }),
   listImports: (ctx) =>
@@ -76,20 +97,40 @@ export const api = {
   },
   getAnalyticsTimeseries: (ctx, domain) =>
     request(`/analytics/timeseries${domain ? `?domain=${encodeURIComponent(domain)}` : ''}`, ctx),
+  optimizeOperations: (ctx, body = {}) =>
+    request('/analytics/optimize', { ...ctx, method: 'POST', body }),
+  compareOperations: (ctx, body = {}) =>
+    request('/analytics/optimize/compare', { ...ctx, method: 'POST', body }),
 
-  queryAi: (ctx, { question, domain }) =>
+  getAiContext: (ctx) => request('/ai/context', ctx),
+  updateAiProfile: (ctx, body) =>
+    request('/ai/profile', { ...ctx, method: 'PUT', body }),
+  clearAiHistory: (ctx) =>
+    request('/ai/history', { ...ctx, method: 'DELETE' }),
+  queryAi: (ctx, { question, domain, pageContext }) =>
     request('/ai/query', {
       ...ctx,
       method: 'POST',
-      body: { question, ...(domain ? { domain } : {}) }
+      body: {
+        question,
+        ...(domain ? { domain } : {}),
+        ...(pageContext ? { pageContext } : {})
+      }
     }),
 
   listTeamMembers: (ctx) => request('/team/members', ctx),
   listRoles: (ctx) => request('/team/roles', ctx),
+  listPermissions: (ctx) => request('/team/permissions', ctx),
   addTeamMember: (ctx, body) =>
     request('/team/members', { ...ctx, method: 'POST', body }),
-  updateMemberRole: (ctx, memberId, roleSlug) =>
-    request(`/team/members/${memberId}/role`, { ...ctx, method: 'PATCH', body: { roleSlug } }),
+  updateMemberRole: (ctx, memberId, roleSlug, branchId) =>
+    request(`/team/members/${memberId}/role`, {
+      ...ctx,
+      method: 'PATCH',
+      body: { roleSlug, ...(branchId !== undefined ? { branchId } : {}) }
+    }),
+  updateMemberPermissions: (ctx, memberId, body) =>
+    request(`/team/members/${memberId}/permissions`, { ...ctx, method: 'PUT', body }),
   removeTeamMember: (ctx, memberId) =>
     request(`/team/members/${memberId}`, { ...ctx, method: 'DELETE' }),
   listAuditLogs: (ctx, limit = 30) =>
@@ -127,6 +168,8 @@ export const api = {
   },
   replayConnectEvent: (ctx, id) =>
     request(`/connect/events/${id}/replay`, { ...ctx, method: 'POST' }),
+  listAttendance: (ctx, branchId) =>
+    request(`/connect/attendance${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`, ctx),
   sendSignedTestWebhook: async (ingestPath, signingSecret, payload) => {
     const rawBody = typeof payload === 'string' ? payload : JSON.stringify(payload);
     const enc = new TextEncoder();

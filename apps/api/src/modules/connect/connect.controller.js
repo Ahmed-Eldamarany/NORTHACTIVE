@@ -68,4 +68,16 @@ export class ConnectController {
       return next(err);
     }
   }
+
+  static async listAttendance(req, res, next) {
+    try {
+      const logs = await ConnectService.listAttendance(req.tenantContext, {
+        branchId: typeof req.query.branchId === 'string' ? req.query.branchId : undefined,
+        limit: req.query.limit ? Number(req.query.limit) : 30
+      });
+      return res.status(HTTP_STATUS.OK).json({ status: 'ok', data: logs });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }

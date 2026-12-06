@@ -183,3 +183,10 @@ npm run prisma:validate
 # Execute test suite
 npm test
 ```
+
+---
+
+## 11. Author
+
+**Ahmed ElDamarany**  
+GitHub: [https://github.com/Ahmed-Eldamarany](https://github.com/Ahmed-Eldamarany)

@@ -32,6 +32,12 @@ dataVaultRouter.get(
   DataVaultController.download
 );
 
+dataVaultRouter.get(
+  '/files/:fileId/preview',
+  validate({ params: fileParamsSchema }),
+  DataVaultController.preview
+);
+
 dataVaultRouter.delete(
   '/files/:fileId',
   validate({ params: fileParamsSchema }),

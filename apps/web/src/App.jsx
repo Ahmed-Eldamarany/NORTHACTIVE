@@ -25,11 +25,25 @@ const TABS = [
   { id: 'billing', labelEn: 'Billing', labelAr: 'الباقات والدفع', icon: CreditCard }
 ];
 
+const FOOTER_SIGNATURES = [
+  'Created By Ahmed Eldamarany',
+  'Web Developer',
+  'Full Stack Developer'
+];
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [workspaceId, setWorkspaceId] = useState('');
   const [activeTab, setActiveTab] = useState('analytics');
   const [lang, setLang] = useState('en');
+  const [sigIndex, setSigIndex] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setSigIndex((prev) => (prev + 1) % FOOTER_SIGNATURES.length);
+    }, 2800);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -222,10 +236,32 @@ export default function App() {
           )}
         </main>
 
-        <footer className="border-t border-[var(--na-border)] bg-[var(--na-bg)] px-6 py-2.5 text-center text-xs tracking-[0.18em] text-[var(--na-muted)] uppercase">
-          {isAr
-            ? 'NORTHACTIVE • ما وراء إدارة الأعمال.. نحو الذكاء التنفيذي'
-            : 'NORTHACTIVE • Beyond Business. Into Intelligence.'}
+        <footer className="flex flex-wrap items-center justify-center gap-2 border-t border-[var(--na-border)] bg-[var(--na-bg)] px-6 py-2.5 text-center text-xs tracking-[0.14em] text-[var(--na-muted)] uppercase">
+          <span>
+            {isAr
+              ? 'NORTHACTIVE • ما وراء إدارة الأعمال.. نحو الذكاء التنفيذي'
+              : 'NORTHACTIVE • Beyond Business. Into Intelligence.'}
+          </span>
+          <span className="opacity-40">|</span>
+          <a
+            href="https://github.com/Ahmed-Eldamarany"
+            target="_blank"
+            rel="noreferrer"
+            dir="ltr"
+            className="inline-flex min-w-[235px] items-center justify-center font-semibold text-[var(--na-gold)] transition hover:underline"
+          >
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={FOOTER_SIGNATURES[sigIndex]}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.35, ease: 'easeInOut' }}
+              >
+                {FOOTER_SIGNATURES[sigIndex]}
+              </motion.span>
+            </AnimatePresence>
+          </a>
         </footer>
       </div>
     </MotionConfig>

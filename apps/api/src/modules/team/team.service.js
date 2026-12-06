@@ -64,7 +64,7 @@ export class TeamService {
    */
   static async listMembers(ctx) {
     return runInTenantContext({ ...ctx, workspaceId: null }, async (tx) => {
-      return tx.$queryRaw`
+      const members = await tx.$queryRaw`
         SELECT
           om."id",
           om."organization_id" AS "organizationId",
@@ -76,17 +76,50 @@ export class TeamService {
           u."first_name" AS "firstName",
           u."last_name" AS "lastName",
           r."slug" AS "roleSlug",
-          r."name" AS "roleName"
+          r."name" AS "roleName",
+          b."id" AS "branchId",
+          b."name" AS "branchName",
+          b."code" AS "branchCode"
         FROM "public"."organization_members" om
         JOIN "public"."users" u ON u."id" = om."user_id"
-        LEFT JOIN "public"."member_roles" mr
-          ON mr."member_id" = om."id" AND mr."branch_id" IS NULL
+        LEFT JOIN LATERAL (
+          SELECT mr_inner."role_id", mr_inner."branch_id"
+          FROM "public"."member_roles" mr_inner
+          WHERE mr_inner."member_id" = om."id"
+          ORDER BY (mr_inner."branch_id" IS NULL) ASC, mr_inner."created_at" DESC
+          LIMIT 1
+        ) mr ON true
         LEFT JOIN "public"."roles" r ON r."id" = mr."role_id"
+        LEFT JOIN "public"."branches" b ON b."id" = mr."branch_id" AND b."deleted_at" IS NULL
         WHERE om."organization_id" = "public".effective_org_id()
           AND om."deleted_at" IS NULL
           AND u."deleted_at" IS NULL
         ORDER BY om."created_at" ASC
       `;
+
+      const overrides = await tx.$queryRaw`
+        SELECT
+          mpo."member_id" AS "memberId",
+          mpo."permission_code" AS "code",
+          mpo."effect"::text AS "effect"
+        FROM "public"."member_permission_overrides" mpo
+        WHERE mpo."organization_id" = "public".effective_org_id()
+      `;
+
+      const overrideMap = new Map();
+      for (const row of overrides) {
+        if (!overrideMap.has(row.memberId)) {
+          overrideMap.set(row.memberId, { allow: [], deny: [] });
+        }
+        const entry = overrideMap.get(row.memberId);
+        if (row.effect === 'DENY') entry.deny.push(row.code);
+        else entry.allow.push(row.code);
+      }
+
+      return members.map((m) => ({
+        ...m,
+        permissionOverrides: overrideMap.get(m.id) ?? { allow: [], deny: [] }
+      }));
     });
   }
 
@@ -123,15 +156,31 @@ export class TeamService {
    * Adds or invites a user to the organization, assigns org role and optional workspace membership,
    * and records TEAM_MEMBER_ADDED in audit_logs (org admin only).
    * @param {object} ctx
-   * @param {{ email: string, firstName: string, lastName: string, password: string, roleSlug: string, workspaceId?: string }} data
+   * @param {{ email: string, firstName: string, lastName: string, password: string, roleSlug: string, branchId?: string | null, workspaceId?: string }} data
    */
-  static async addMember(ctx, { email, firstName, lastName, password, roleSlug, workspaceId }) {
+  static async addMember(ctx, { email, firstName, lastName, password, roleSlug, branchId = null, workspaceId }) {
     const normalizedEmail = email.trim().toLowerCase();
 
     return runInTenantContext({ ...ctx, workspaceId: null }, async (tx) => {
       await assertOrgAdmin(tx);
 
       const role = await findSystemRoleBySlug(tx, roleSlug);
+
+      let resolvedBranch = null;
+      if (branchId) {
+        const branchRows = await tx.$queryRaw`
+          SELECT "id", "name", "code"
+          FROM "public"."branches"
+          WHERE "id" = ${branchId}::uuid
+            AND "organization_id" = "public".effective_org_id()
+            AND "deleted_at" IS NULL
+          LIMIT 1
+        `;
+        if (!branchRows[0]) {
+          throw new NotFoundError('Branch not found');
+        }
+        resolvedBranch = branchRows[0];
+      }
 
       if (workspaceId) {
         const wsRows = await tx.$queryRaw`
@@ -237,7 +286,6 @@ export class TeamService {
       await tx.$executeRaw`
         DELETE FROM "public"."member_roles"
         WHERE "member_id" = ${member.id}::uuid
-          AND "branch_id" IS NULL
       `;
 
       await tx.$executeRaw`
@@ -252,7 +300,7 @@ export class TeamService {
           gen_random_uuid(),
           ${member.id}::uuid,
           ${role.id}::uuid,
-          NULL,
+          NULLIF(${resolvedBranch?.id ?? ''}, '')::uuid,
           ${ctx.orgId}::uuid
         )
       `;
@@ -290,6 +338,7 @@ export class TeamService {
           userId: user.id,
           email: user.email,
           roleSlug: role.slug,
+          branchId: resolvedBranch?.id ?? null,
           workspaceId: workspaceId ?? null
         },
         metadata: {}
@@ -307,6 +356,10 @@ export class TeamService {
         createdAt: member.createdAt,
         roleSlug: role.slug,
         roleName: role.name,
+        branchId: resolvedBranch?.id ?? null,
+        branchName: resolvedBranch?.name ?? null,
+        branchCode: resolvedBranch?.code ?? null,
+        permissionOverrides: { allow: [], deny: [] },
         workspaceId: workspaceId ?? null
       };
     });
@@ -318,7 +371,7 @@ export class TeamService {
    * @param {string} memberId
    * @param {{ roleSlug: string }} data
    */
-  static async updateMemberRole(ctx, memberId, { roleSlug }) {
+  static async updateMemberRole(ctx, memberId, { roleSlug, branchId }) {
     return runInTenantContext({ ...ctx, workspaceId: null }, async (tx) => {
       await assertOrgAdmin(tx);
 
@@ -329,10 +382,42 @@ export class TeamService {
 
       const role = await findSystemRoleBySlug(tx, roleSlug);
 
+      let targetBranchId = null;
+      let targetBranchName = null;
+      let targetBranchCode = null;
+
+      if (branchId === undefined) {
+        const currentRoleRows = await tx.$queryRaw`
+          SELECT mr."branch_id" AS "branchId", b."name" AS "branchName", b."code" AS "branchCode"
+          FROM "public"."member_roles" mr
+          LEFT JOIN "public"."branches" b ON b."id" = mr."branch_id" AND b."deleted_at" IS NULL
+          WHERE mr."member_id" = ${memberId}::uuid
+          ORDER BY (mr."branch_id" IS NULL) ASC, mr."created_at" DESC
+          LIMIT 1
+        `;
+        targetBranchId = currentRoleRows[0]?.branchId ?? null;
+        targetBranchName = currentRoleRows[0]?.branchName ?? null;
+        targetBranchCode = currentRoleRows[0]?.branchCode ?? null;
+      } else if (branchId !== null) {
+        const branchRows = await tx.$queryRaw`
+          SELECT "id", "name", "code"
+          FROM "public"."branches"
+          WHERE "id" = ${branchId}::uuid
+            AND "organization_id" = "public".effective_org_id()
+            AND "deleted_at" IS NULL
+          LIMIT 1
+        `;
+        if (!branchRows[0]) {
+          throw new NotFoundError('Branch not found');
+        }
+        targetBranchId = branchRows[0].id;
+        targetBranchName = branchRows[0].name;
+        targetBranchCode = branchRows[0].code;
+      }
+
       await tx.$executeRaw`
         DELETE FROM "public"."member_roles"
         WHERE "member_id" = ${memberId}::uuid
-          AND "branch_id" IS NULL
       `;
 
       await tx.$executeRaw`
@@ -347,7 +432,7 @@ export class TeamService {
           gen_random_uuid(),
           ${memberId}::uuid,
           ${role.id}::uuid,
-          NULL,
+          NULLIF(${targetBranchId ?? ''}, '')::uuid,
           ${ctx.orgId}::uuid
         )
       `;
@@ -360,14 +445,17 @@ export class TeamService {
         resourceType: 'organization_member',
         resourceId: memberId,
         previousState: { roleSlug: existing.roleSlug ?? null },
-        newState: { roleSlug: role.slug },
+        newState: { roleSlug: role.slug, branchId: targetBranchId },
         metadata: { targetUserId: existing.userId }
       });
 
       return {
         ...existing,
         roleSlug: role.slug,
-        roleName: role.name
+        roleName: role.name,
+        branchId: targetBranchId,
+        branchName: targetBranchName,
+        branchCode: targetBranchCode
       };
     });
   }
@@ -417,6 +505,105 @@ export class TeamService {
         DELETE FROM "public"."user_sessions" WHERE "user_id" = ${res.userId}::uuid
       `.catch(() => {});
       return { id: res.id, status: res.status, removed: true };
+    });
+  }
+
+  /**
+   * Lists all available granular permissions for custom member overrides.
+   */
+  static async listPermissions(ctx) {
+    return runInTenantContext({ ...ctx, workspaceId: null }, async (tx) => {
+      return tx.$queryRaw`
+        SELECT "id", "code", "module", "resource", "action", "description"
+        FROM "public"."permissions"
+        ORDER BY "module" ASC, "resource" ASC, "action" ASC
+      `;
+    });
+  }
+
+  /**
+   * Replaces custom allow/deny permission overrides for a member (org admin/owner only).
+   */
+  static async updateMemberPermissions(ctx, memberId, { allow = [], deny = [] }) {
+    return runInTenantContext({ ...ctx, workspaceId: null }, async (tx) => {
+      await assertOrgAdmin(tx);
+
+      const existing = await findActiveMember(tx, memberId);
+      if (!existing) {
+        throw new NotFoundError('Team member not found');
+      }
+
+      const allPerms = await tx.$queryRaw`
+        SELECT "id", "code" FROM "public"."permissions"
+      `;
+      const permByCode = new Map(allPerms.map((p) => [p.code, p.id]));
+
+      const cleanDeny = [...new Set(deny)].filter((code) => permByCode.has(code));
+      const denySet = new Set(cleanDeny);
+      const cleanAllow = [...new Set(allow)].filter((code) => permByCode.has(code) && !denySet.has(code));
+
+      const prevOverrides = await tx.$queryRaw`
+        SELECT mpo."permission_code" AS "code", mpo."effect"::text AS "effect"
+        FROM "public"."member_permission_overrides" mpo
+        WHERE mpo."member_id" = ${memberId}::uuid
+      `;
+
+      await tx.$executeRaw`
+        DELETE FROM "public"."member_permission_overrides"
+        WHERE "member_id" = ${memberId}::uuid
+      `;
+
+      for (const code of cleanAllow) {
+        await tx.$executeRaw`
+          INSERT INTO "public"."member_permission_overrides" (
+            "id", "organization_id", "member_id", "permission_code", "effect", "updated_by", "updated_at"
+          )
+          VALUES (
+            gen_random_uuid(),
+            ${ctx.orgId}::uuid,
+            ${memberId}::uuid,
+            ${code},
+            'ALLOW',
+            ${ctx.userId}::uuid,
+            NOW()
+          )
+        `;
+      }
+
+      for (const code of cleanDeny) {
+        await tx.$executeRaw`
+          INSERT INTO "public"."member_permission_overrides" (
+            "id", "organization_id", "member_id", "permission_code", "effect", "updated_by", "updated_at"
+          )
+          VALUES (
+            gen_random_uuid(),
+            ${ctx.orgId}::uuid,
+            ${memberId}::uuid,
+            ${code},
+            'DENY',
+            ${ctx.userId}::uuid,
+            NOW()
+          )
+        `;
+      }
+
+      await recordAuditEvent(tx, {
+        orgId: ctx.orgId,
+        workspaceId: ctx.workspaceId ?? null,
+        userId: ctx.userId,
+        action: 'TEAM_PERMISSIONS_UPDATED',
+        resourceType: 'organization_member',
+        resourceId: memberId,
+        previousState: { overrides: prevOverrides },
+        newState: { allow: cleanAllow, deny: cleanDeny },
+        metadata: { targetUserId: existing.userId }
+      });
+
+      return {
+        memberId,
+        allow: cleanAllow,
+        deny: cleanDeny
+      };
     });
   }
 }

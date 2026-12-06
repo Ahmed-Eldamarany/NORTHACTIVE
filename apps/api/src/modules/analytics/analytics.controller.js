@@ -28,4 +28,22 @@ export class AnalyticsController {
       return next(err);
     }
   }
+
+  static async compare(req, res, next) {
+    try {
+      const data = await AnalyticsService.compareScenarios(req.tenantContext, req.body);
+      return res.status(HTTP_STATUS.OK).json({ status: 'ok', data });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  static async optimize(req, res, next) {
+    try {
+      const data = await AnalyticsService.optimizeOperations(req.tenantContext, req.body);
+      return res.status(HTTP_STATUS.OK).json({ status: 'ok', data });
+    } catch (err) {
+      return next(err);
+    }
+  }
 }

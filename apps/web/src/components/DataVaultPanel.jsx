@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, Clock, Eye, FileText, Loader2, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
+import { AlertTriangle, Clock, Download, Eye, FileText, Loader2, RefreshCw, Trash2, UploadCloud } from 'lucide-react';
 import { api } from '../lib/api.js';
+import { FilePreviewModal } from './FilePreviewModal.jsx';
 
 const DOMAINS = ['SALES', 'INVENTORY', 'PRODUCTS', 'CUSTOMERS', 'SUPPLIERS'];
 
@@ -54,6 +55,8 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
   const [imports, setImports] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState('');
+  const [downloadingId, setDownloadingId] = useState('');
+  const [inspectFile, setInspectFile] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -352,17 +355,50 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
                   className="flex items-center justify-between gap-2 rounded-xl border border-[var(--na-border)] bg-[var(--na-surface-subtle)] px-3.5 py-2.5"
                 >
                   <span className="truncate font-medium text-[var(--na-text)]">{f.originalFilename}</span>
-                  <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     <span className="text-xs text-[var(--na-muted)]">
                       {f.status} • {f.sizeBytes} B
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => setInspectFile(f)}
+                      title={isAr ? 'فتح ومعاينة الملف' : 'Open & preview file'}
+                      aria-label={isAr ? `معاينة ${f.originalFilename}` : `Preview ${f.originalFilename}`}
+                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--na-border)] bg-[var(--na-surface)] text-[var(--na-gold)] transition hover:border-[var(--na-gold)]"
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={downloadingId === f.id}
+                      onClick={async () => {
+                        setDownloadingId(f.id);
+                        setError('');
+                        try {
+                          await api.downloadFile(ctx, f.id, f.originalFilename);
+                        } catch (err) {
+                          setError(err.message || (isAr ? 'تعذر تحميل الملف.' : 'Could not download file.'));
+                        } finally {
+                          setDownloadingId('');
+                        }
+                      }}
+                      title={isAr ? 'تحميل الملف' : 'Download file'}
+                      aria-label={isAr ? `تحميل ${f.originalFilename}` : `Download ${f.originalFilename}`}
+                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-[var(--na-border)] bg-[var(--na-surface)] text-[var(--na-text)] transition hover:border-[var(--na-gold)] disabled:opacity-50"
+                    >
+                      {downloadingId === f.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </button>
                     <button
                       type="button"
                       disabled={deletingId === f.id}
                       onClick={() => handleDeleteFile(f)}
                       title={isAr ? 'حذف الملف والتراجع عن بياناته' : 'Delete file & rollback data'}
                       aria-label={isAr ? `حذف ${f.originalFilename}` : `Delete ${f.originalFilename}`}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 transition hover:bg-rose-500/20 disabled:opacity-50"
+                      className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 transition hover:bg-rose-500/20 disabled:opacity-50"
                     >
                       {deletingId === f.id ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -406,6 +442,15 @@ export function DataVaultPanel({ ctx, lang = 'en' }) {
           </ul>
         </div>
       </div>
+
+      {inspectFile && (
+        <FilePreviewModal
+          ctx={ctx}
+          file={inspectFile}
+          lang={lang}
+          onClose={() => setInspectFile(null)}
+        />
+      )}
     </section>
   );
 }

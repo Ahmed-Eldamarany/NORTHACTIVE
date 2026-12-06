@@ -45,6 +45,7 @@ connectRouter.get(
   validate({ query: listEventsQuerySchema }),
   ConnectController.listEvents
 );
+connectRouter.get('/attendance', ConnectController.listAttendance);
 connectRouter.post(
   '/events/:id/replay',
   validate({ params: eventParamsSchema }),

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import {
   Check,
   Copy,
+  Fingerprint,
   KeyRound,
   Loader2,
   Pause,
@@ -24,6 +25,7 @@ const PROVIDERS = [
   { value: 'woocommerce', labelEn: 'WooCommerce', labelAr: 'ووكومرس (WooCommerce)' },
   { value: 'salla', labelEn: 'Salla', labelAr: 'سلة (Salla)' },
   { value: 'zid', labelEn: 'Zid', labelAr: 'زد (Zid)' },
+  { value: 'biometric', labelEn: 'Biometric / Fingerprint', labelAr: 'جهاز البصمة (Biometric)' },
   { value: 'custom', labelEn: 'Custom Webhook', labelAr: 'ويب هوك مخصص' }
 ];
 
@@ -86,6 +88,7 @@ export function ConnectPanel({ tenantCtx, ctx, lang = 'en' }) {
 
   const [connections, setConnections] = useState([]);
   const [events, setEvents] = useState([]);
+  const [attendanceLogs, setAttendanceLogs] = useState([]);
   const [branches, setBranches] = useState([]);
   const [products, setProducts] = useState([]);
 
@@ -110,17 +113,19 @@ export function ConnectPanel({ tenantCtx, ctx, lang = 'en' }) {
     setLoading(true);
     setError('');
 
-    const [connRes, eventsRes, branchesRes, productsRes] = await Promise.allSettled([
+    const [connRes, eventsRes, branchesRes, productsRes, attendanceRes] = await Promise.allSettled([
       api.getConnectConnections(activeCtx),
       api.getConnectEvents(activeCtx, { limit: 50 }),
       api.getBranches(activeCtx),
-      api.listProducts(activeCtx)
+      api.listProducts(activeCtx),
+      api.listAttendance(activeCtx)
     ]);
 
     setConnections(connRes.status === 'fulfilled' ? connRes.value || [] : []);
     setEvents(eventsRes.status === 'fulfilled' ? eventsRes.value || [] : []);
     setBranches(branchesRes.status === 'fulfilled' ? branchesRes.value || [] : []);
     setProducts(productsRes.status === 'fulfilled' ? productsRes.value || [] : []);
+    setAttendanceLogs(attendanceRes.status === 'fulfilled' ? attendanceRes.value || [] : []);
 
     const firstFailed = [connRes, eventsRes, branchesRes].find((r) => r.status === 'rejected');
     if (firstFailed) {
@@ -273,14 +278,22 @@ export function ConnectPanel({ tenantCtx, ctx, lang = 'en' }) {
               source: conn.provider || 'custom',
               timestamp: new Date().toISOString()
             }
-          : {
-              eventType: 'order.created',
-              externalEventId: `test_ord_${Date.now()}`,
-              sku: sampleProduct?.sku || 'NA-TEST-001',
-              quantity: 1,
-              unitPrice: Number(sampleProduct?.unitPrice ?? sampleProduct?.unit_price ?? 120),
-              ...(connBranchId ? { branchId: connBranchId } : {})
-            };
+          : eventType === 'attendance.check_in'
+            ? {
+                eventType: 'attendance.check_in',
+                externalEventId: `test_fp_${Date.now()}`,
+                employeeName: 'Ahmed ElDamarany',
+                deviceUserId: 'FP-101',
+                ...(connBranchId ? { branchId: connBranchId } : {})
+              }
+            : {
+                eventType: 'order.created',
+                externalEventId: `test_ord_${Date.now()}`,
+                sku: sampleProduct?.sku || 'NA-TEST-001',
+                quantity: 1,
+                unitPrice: Number(sampleProduct?.unitPrice ?? sampleProduct?.unit_price ?? 120),
+                ...(connBranchId ? { branchId: connBranchId } : {})
+              };
 
       await api.sendSignedTestWebhook(ingestPath, secret, payload);
       setNotice(
@@ -288,9 +301,13 @@ export function ConnectPanel({ tenantCtx, ctx, lang = 'en' }) {
           ? isAr
             ? 'تم إرسال حدث اختبار (ping) وتوقيعه بنجاح.'
             : 'Signed test ping webhook delivered.'
-          : isAr
-            ? 'تم إرسال طلب تجريبي موقع (order.created) بنجاح.'
-            : 'Signed test order (order.created) webhook delivered.'
+          : eventType === 'attendance.check_in'
+            ? isAr
+              ? 'تم تسجيل بصمة حضور تجريبية (attendance.check_in) بنجاح.'
+              : 'Signed biometric check-in (attendance.check_in) recorded.'
+            : isAr
+              ? 'تم إرسال طلب تجريبي موقع (order.created) بنجاح.'
+              : 'Signed test order (order.created) webhook delivered.'
       );
       await loadData();
     } catch (err) {
@@ -611,7 +628,12 @@ export function ConnectPanel({ tenantCtx, ctx, lang = 'en' }) {
                     <button
                       type="button"
                       disabled={isTesting || !isActive}
-                      onClick={() => handleSendTestWebhook(conn, 'order.created')}
+                      onClick={() =>
+                        handleSendTestWebhook(
+                          conn,
+                          conn.provider === 'biometric' ? 'attendance.check_in' : 'order.created'
+                        )
+                      }
                       title={
                         !isActive
                           ? isAr
@@ -619,10 +641,24 @@ export function ConnectPanel({ tenantCtx, ctx, lang = 'en' }) {
                             : 'Resume connection first'
                           : undefined
                       }
-                      className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-[var(--na-gold)]/50 bg-[var(--na-gold)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--na-gold)] transition hover:bg-[var(--na-gold)]/20 disabled:opacity-50"
+                      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--na-gold)]/50 bg-[var(--na-gold)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--na-gold)] transition hover:bg-[var(--na-gold)]/20 disabled:opacity-50"
                     >
-                      {isTesting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                      <span>{isAr ? 'إرسال طلب تجريبي' : 'Send Test Order'}</span>
+                      {isTesting ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : conn.provider === 'biometric' ? (
+                        <Fingerprint className="h-3.5 w-3.5" />
+                      ) : (
+                        <Send className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {conn.provider === 'biometric'
+                          ? isAr
+                            ? 'تسجيل بصمة حضور'
+                            : 'Simulate Check-In'
+                          : isAr
+                            ? 'إرسال طلب تجريبي'
+                            : 'Send Test Order'}
+                      </span>
                     </button>
 
                     <button
@@ -779,6 +815,58 @@ export function ConnectPanel({ tenantCtx, ctx, lang = 'en' }) {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+      </div>
+
+      {/* Live Branch Biometric Attendance Feed */}
+      <div className="na-glass-card rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Fingerprint className="h-4 w-4 text-[var(--na-gold)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--na-text)]">
+              {isAr ? `سجل بصمة حضور الفروع (${attendanceLogs.length})` : `Branch Biometric Attendance (${attendanceLogs.length})`}
+            </h3>
+          </div>
+          <span className="text-xs text-[var(--na-muted)]">
+            {isAr ? 'مرتبط بأجهزة البصمة عبر Webhook' : 'Synced from branch biometric terminals'}
+          </span>
+        </div>
+
+        {attendanceLogs.length === 0 ? (
+          <p className="mt-4 text-sm text-[var(--na-muted)]">
+            {isAr
+              ? 'لا توجد حركات بصمة مسجلة بعد. أنشئ اتصال Biometric واضغط تسجيل بصمة حضور.'
+              : 'No biometric punches recorded yet. Create a Biometric connection and click Simulate Check-In.'}
+          </p>
+        ) : (
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {attendanceLogs.slice(0, 9).map((log) => (
+              <div
+                key={log.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-[var(--na-border-subtle)] bg-[var(--na-surface-subtle)] p-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-[var(--na-text)]">{log.employeeName}</p>
+                  <p className="truncate text-[11px] text-[var(--na-muted)]">
+                    {log.branchName ? `${log.branchName} (${log.branchCode})` : isAr ? 'فرع غير محدد' : 'Unassigned'} •{' '}
+                    {log.deviceUserId || 'FP'}
+                  </p>
+                </div>
+                <div className="shrink-0 text-end">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      log.eventType === 'CHECK_OUT'
+                        ? 'bg-amber-500/15 text-amber-500'
+                        : 'bg-emerald-500/15 text-emerald-500'
+                    }`}
+                  >
+                    {log.eventType}
+                  </span>
+                  <p className="mt-1 text-[10px] text-[var(--na-muted)]">{formatDate(log.recordedAt, isAr)}</p>
+                </div>
+              </div>
+            ))}
           </div>
         )}
       </div>

@@ -20,6 +20,15 @@ export class TeamController {
     }
   }
 
+  static async listPermissions(req, res, next) {
+    try {
+      const permissions = await TeamService.listPermissions(req.tenantContext);
+      return res.status(HTTP_STATUS.OK).json({ status: 'ok', data: permissions });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
   static async addMember(req, res, next) {
     try {
       const member = await TeamService.addMember(req.tenantContext, req.body);
@@ -37,6 +46,19 @@ export class TeamController {
         req.body
       );
       return res.status(HTTP_STATUS.OK).json({ status: 'ok', data: member });
+    } catch (err) {
+      return next(err);
+    }
+  }
+
+  static async updateMemberPermissions(req, res, next) {
+    try {
+      const result = await TeamService.updateMemberPermissions(
+        req.tenantContext,
+        req.params.memberId,
+        req.body
+      );
+      return res.status(HTTP_STATUS.OK).json({ status: 'ok', data: result });
     } catch (err) {
       return next(err);
     }

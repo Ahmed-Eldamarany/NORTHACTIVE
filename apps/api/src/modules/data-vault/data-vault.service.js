@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
+import * as XLSX from 'xlsx';
 import { AppError, BadRequestError, HTTP_STATUS, NotFoundError } from '@northactive/shared';
 import { getPrismaClient, runInTenantContext } from '../../config/database.js';
 import { env } from '../../config/env.js';
@@ -194,6 +195,152 @@ export class DataVaultService {
       key: record.storageKey
     });
     return { record, stream: s3Response.Body };
+  }
+
+  /**
+   * Parses a stored CSV, Excel, JSON, or text file from MinIO for in-browser review.
+   */
+  static async previewFile(ctx, fileId, { sheet } = {}) {
+    const { record, stream } = await this.downloadFile(ctx, fileId);
+    const bytes = await stream.transformToByteArray();
+    const buffer = Buffer.from(bytes);
+    const ext = path.extname(record.originalFilename || '').toLowerCase();
+    const MAX_PREVIEW_ROWS = 200;
+
+    if (ext === '.xlsx' || ext === '.xls') {
+      const workbook = XLSX.read(buffer, { type: 'buffer' });
+      const sheetNames = workbook.SheetNames || [];
+      const activeSheet = sheet && sheetNames.includes(sheet) ? sheet : sheetNames[0];
+      if (!activeSheet) {
+        return {
+          kind: 'table',
+          fileId: record.id,
+          fileName: record.originalFilename,
+          mimeType: record.mimeType,
+          sizeBytes: record.sizeBytes,
+          sheetNames: [],
+          activeSheet: null,
+          headers: [],
+          rows: [],
+          totalRows: 0
+        };
+      }
+      const ws = workbook.Sheets[activeSheet];
+      const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      const nonEmpty = matrix.filter((r) => Array.isArray(r) && r.some((cell) => String(cell ?? '').trim() !== ''));
+      const headers = (nonEmpty[0] || []).map((cell, idx) => String(cell ?? '').trim() || `Column ${idx + 1}`);
+      const bodyRows = nonEmpty.slice(1);
+      return {
+        kind: 'table',
+        fileId: record.id,
+        fileName: record.originalFilename,
+        mimeType: record.mimeType,
+        sizeBytes: record.sizeBytes,
+        sheetNames,
+        activeSheet,
+        headers,
+        rows: bodyRows.slice(0, MAX_PREVIEW_ROWS).map((r) => headers.map((_, idx) => String(r[idx] ?? ''))),
+        totalRows: bodyRows.length
+      };
+    }
+
+    if (ext === '.csv') {
+      const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
+      const wb = XLSX.read(text, { type: 'string' });
+      const firstSheet = wb.SheetNames[0];
+      const matrix = firstSheet ? XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { header: 1, defval: '' }) : [];
+      const nonEmpty = matrix.filter((r) => Array.isArray(r) && r.some((cell) => String(cell ?? '').trim() !== ''));
+      const headers = (nonEmpty[0] || []).map((cell, idx) => String(cell ?? '').trim() || `Column ${idx + 1}`);
+      const bodyRows = nonEmpty.slice(1);
+      return {
+        kind: 'table',
+        fileId: record.id,
+        fileName: record.originalFilename,
+        mimeType: record.mimeType,
+        sizeBytes: record.sizeBytes,
+        sheetNames: [],
+        activeSheet: null,
+        headers,
+        rows: bodyRows.slice(0, MAX_PREVIEW_ROWS).map((r) => headers.map((_, idx) => String(r[idx] ?? ''))),
+        totalRows: bodyRows.length
+      };
+    }
+
+    if (ext === '.json') {
+      const raw = buffer.toString('utf8');
+      try {
+        const parsed = JSON.parse(raw);
+        const arr = Array.isArray(parsed) ? parsed : [parsed];
+        if (arr.length > 0 && typeof arr[0] === 'object' && arr[0] !== null) {
+          const headers = Object.keys(arr[0]);
+          const rows = arr.slice(0, MAX_PREVIEW_ROWS).map((item) => headers.map((h) => String(item?.[h] ?? '')));
+          return {
+            kind: 'table',
+            fileId: record.id,
+            fileName: record.originalFilename,
+            mimeType: record.mimeType,
+            sizeBytes: record.sizeBytes,
+            sheetNames: [],
+            activeSheet: null,
+            headers,
+            rows,
+            totalRows: arr.length
+          };
+        }
+      } catch {
+        // Fallback to raw text preview
+      }
+      return {
+        kind: 'text',
+        fileId: record.id,
+        fileName: record.originalFilename,
+        mimeType: record.mimeType,
+        sizeBytes: record.sizeBytes,
+        text: raw.slice(0, 50000)
+      };
+    }
+
+    if (ext === '.txt') {
+      return {
+        kind: 'text',
+        fileId: record.id,
+        fileName: record.originalFilename,
+        mimeType: record.mimeType,
+        sizeBytes: record.sizeBytes,
+        text: buffer.toString('utf8').slice(0, 50000)
+      };
+    }
+
+    if (ext === '.pdf') {
+      let text = '';
+      let numPages = 0;
+      try {
+        const pdfParseMod = await import('pdf-parse/lib/pdf-parse.js');
+        const pdfParse = pdfParseMod.default || pdfParseMod;
+        const parsed = await pdfParse(buffer);
+        text = String(parsed?.text || '').trim().slice(0, 50000);
+        numPages = Number(parsed?.numpages || 0);
+      } catch {
+        text = '';
+      }
+      return {
+        kind: 'pdf',
+        fileId: record.id,
+        fileName: record.originalFilename,
+        mimeType: record.mimeType,
+        sizeBytes: record.sizeBytes,
+        numPages,
+        text
+      };
+    }
+
+    return {
+      kind: 'binary',
+      fileId: record.id,
+      fileName: record.originalFilename,
+      mimeType: record.mimeType,
+      sizeBytes: record.sizeBytes
+    };
   }
 
   /**

@@ -1,6 +1,7 @@
 // ==============================================================================
-// NORTHACTIVE — Database Foundation Schema
-// PostgreSQL datasource configured via DATABASE_URL
+// NORTHACTIVE — Physical Prisma Schema
+// PostgreSQL 16 Datasource & Domain Kernel Architecture
+// Deliverable ID: TASK-002-PHYSICAL-SCHEMA
 // ==============================================================================
 
 datasource db {
@@ -12,5 +13,590 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Initial foundation schema — No business entities defined in Task 001.
-// Business models will be introduced during subsequent domain module tasks.
+// ==============================================================================
+// ENUMS
+// ==============================================================================
+
+enum BranchStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+
+  @@map("branch_status")
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  DEACTIVATED
+
+  @@map("user_status")
+}
+
+enum MemberStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  LEFT
+
+  @@map("member_status")
+}
+
+enum PlanTier {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+
+  @@map("plan_tier")
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  GRACE_PERIOD
+  SUSPENDED
+  CANCELED
+
+  @@map("subscription_status")
+}
+
+enum BillingInterval {
+  MONTHLY
+  ANNUAL
+
+  @@map("billing_interval")
+}
+
+enum PaymentProvider {
+  STRIPE
+  PADDLE
+  LEMONSQUEEZY
+  MANUAL
+
+  @@map("payment_provider")
+}
+
+enum UsageMetric {
+  STORAGE_BYTES
+  IMPORT_ROWS_PROCESSED
+  AI_QUERIES_COUNT
+  ACTIVE_BRANCHES
+
+  @@map("usage_metric")
+}
+
+enum FileStatus {
+  PENDING
+  UPLOADING
+  STORED
+  VALIDATED
+  REJECTED
+  PURGED
+
+  @@map("file_status")
+}
+
+enum ImportDomain {
+  SALES
+  INVENTORY
+  PRODUCTS
+  CUSTOMERS
+  SUPPLIERS
+
+  @@map("import_domain")
+}
+
+enum ImportStatus {
+  QUEUED
+  PARSING
+  VALIDATING
+  IMPORTING
+  COMPLETED
+  FAILED
+  CANCELLED
+
+  @@map("import_status")
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+
+  @@map("notification_type")
+}
+
+// ==============================================================================
+// 1. TENANT HIERARCHY & IDENTITY MODELS
+// ==============================================================================
+
+/// Legal commercial entity and corporate umbrella.
+model Organization {
+  id                   String    @id @default(uuid()) @db.Uuid
+  name                 String    @db.VarChar(255)
+  slug                 String    @unique @db.VarChar(100)
+  legalName            String?   @map("legal_name") @db.VarChar(255)
+  taxId                String?   @map("tax_id") @db.VarChar(100)
+  defaultCurrency      String    @default("SAR") @map("default_currency") @db.VarChar(3)
+  defaultLocale        String    @default("ar-SA") @map("default_locale") @db.VarChar(10)
+  timezone             String    @default("Asia/Riyadh") @db.VarChar(50)
+  parentOrganizationId String?   @map("parent_organization_id") @db.Uuid
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt            DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  // Hierarchy relations
+  parentOrganization   Organization?  @relation("OrganizationHierarchy", fields: [parentOrganizationId], references: [id], onDelete: Restrict)
+  subOrganizations     Organization[] @relation("OrganizationHierarchy")
+
+  // Domain relations
+  workspaces           Workspace[]
+  branches             Branch[]
+  members              OrganizationMember[]
+  roles                Role[]
+  workspaceBranches    WorkspaceBranch[]
+  auditLogs            AuditLog[]
+
+  @@map("organizations")
+}
+
+/// Operational tenant boundary that owns subscriptions and runtime data vaults.
+model Workspace {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  name           String    @db.VarChar(255)
+  slug           String    @db.VarChar(100)
+  isDefault      Boolean   @default(false) @map("is_default")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  // Tenant relation
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  // Domain relations
+  members           WorkspaceMember[]
+  workspaceBranches WorkspaceBranch[]
+  subscription      Subscription?
+  usageRecords      UsageRecord[]
+  fileRecords       FileRecord[]
+  importJobs        ImportJob[]
+  idempotencyKeys   IdempotencyKey[]
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+
+  @@unique([organizationId, slug])
+  @@unique([id, organizationId]) // Enforces composite foreign keys from child tables
+  @@index([organizationId])
+  @@map("workspaces")
+}
+
+/// Physical retail outlet, warehouse, or distribution hub.
+model Branch {
+  id               String       @id @default(uuid()) @db.Uuid
+  organizationId   String       @map("organization_id") @db.Uuid
+  name             String       @db.VarChar(255)
+  code             String       @db.VarChar(50)
+  address          String?      @db.Text
+  city             String?      @db.VarChar(100)
+  country          String?      @db.VarChar(100)
+  currencyOverride String?      @map("currency_override") @db.VarChar(3)
+  localeOverride   String?      @map("locale_override") @db.VarChar(10)
+  timezone         String?      @db.VarChar(50)
+  status           BranchStatus @default(ACTIVE)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  // Tenant relation
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+
+  // Operational relations
+  workspaceBranches WorkspaceBranch[]
+  memberRoles       MemberRole[]
+
+  @@unique([organizationId, code])
+  @@unique([id, organizationId]) // Enforces composite foreign keys from child tables
+  @@index([organizationId, status])
+  @@map("branches")
+}
+
+/// Explicit junction table linking Workspaces to Branches with composite organization consistency.
+model WorkspaceBranch {
+  id             String   @id @default(uuid()) @db.Uuid
+  workspaceId    String   @map("workspace_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  organizationId String   @map("organization_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  // Composite foreign keys guarantee that Workspace and Branch belong to the SAME Organization
+  workspace      Workspace    @relation(fields: [workspaceId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  branch         Branch       @relation(fields: [branchId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, branchId])
+  @@index([organizationId])
+  @@index([branchId])
+  @@map("workspace_branches")
+}
+
+/// Global human user identity across the platform.
+model User {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique @db.VarChar(255)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  firstName    String     @map("first_name") @db.VarChar(100)
+  lastName     String     @map("last_name") @db.VarChar(100)
+  phoneNumber  String?    @map("phone_number") @db.VarChar(50)
+  isSuperadmin Boolean    @default(false) @map("is_superadmin")
+  mfaEnabled   Boolean    @default(false) @map("mfa_enabled")
+  mfaSecret    String?    @map("mfa_secret") @db.VarChar(255)
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  // Relations
+  memberships   OrganizationMember[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+
+  @@map("users")
+}
+
+/// Membership junction representing employment or association with an Organization.
+model OrganizationMember {
+  id             String       @id @default(uuid()) @db.Uuid
+  organizationId String       @map("organization_id") @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  status         MemberStatus @default(ACTIVE)
+  invitedAt      DateTime?    @map("invited_at") @db.Timestamptz(6)
+  joinedAt       DateTime?    @map("joined_at") @db.Timestamptz(6)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(6)
+
+  // Relations
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  user             User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  workspaceMembers WorkspaceMember[]
+  memberRoles      MemberRole[]
+
+  @@unique([organizationId, userId])
+  @@unique([id, organizationId])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("organization_members")
+}
+
+/// Authorizes an organization member to operate within a specific workspace.
+model WorkspaceMember {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  memberId    String   @map("member_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  workspace   Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  member      OrganizationMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, memberId])
+  @@index([workspaceId])
+  @@index([memberId])
+  @@map("workspace_members")
+}
+
+// ==============================================================================
+// 2. ACCESS CONTROL & RBAC MODELS
+// ==============================================================================
+
+/// Role definition (system-provided or custom organization role).
+model Role {
+  id             String   @id @default(uuid()) @db.Uuid
+  organizationId String?  @map("organization_id") @db.Uuid
+  name           String   @db.VarChar(100)
+  slug           String   @db.VarChar(100)
+  description    String?  @db.Text
+  isSystem       Boolean  @default(false) @map("is_system")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Relations
+  organization    Organization?    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  rolePermissions RolePermission[]
+  memberRoles     MemberRole[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId])
+  @@map("roles")
+}
+
+/// Atomic capability registry (e.g., 'org:branch:create').
+model Permission {
+  id              String           @id @default(uuid()) @db.Uuid
+  module          String           @db.VarChar(50)
+  resource        String           @db.VarChar(50)
+  action          String           @db.VarChar(50)
+  code            String           @unique @db.VarChar(150)
+  description     String?          @db.Text
+  createdAt       DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+/// Junction table associating roles with granular permissions.
+model RolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  roleId       String     @map("role_id") @db.Uuid
+  permissionId String     @map("permission_id") @db.Uuid
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+/// Assigns a role to a member, optionally restricted to a specific branch.
+model MemberRole {
+  id        String   @id @default(uuid()) @db.Uuid
+  memberId  String   @map("member_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  branchId  String?  @map("branch_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  member    OrganizationMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  role      Role               @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  branch    Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  @@unique([memberId, roleId, branchId])
+  @@index([memberId])
+  @@index([roleId])
+  @@index([branchId])
+  @@map("member_roles")
+}
+
+// ==============================================================================
+// 3. SUBSCRIPTIONS, ENTITLEMENTS & USAGE METERING
+// ==============================================================================
+
+/// Commercial subscription plan catalog tier.
+model SubscriptionPlan {
+  id                  String   @id @default(uuid()) @db.Uuid
+  code                String   @unique @db.VarChar(50)
+  name                String   @db.VarChar(100)
+  description         String?  @db.Text
+  tier                PlanTier @default(STARTER)
+  monthlyPriceCents   Int      @default(0) @map("monthly_price_cents")
+  annualPriceCents    Int      @default(0) @map("annual_price_cents")
+  currency            String   @default("SAR") @db.VarChar(3)
+  maxUsers            Int      @default(5) @map("max_users")
+  maxBranches         Int      @default(1) @map("max_branches")
+  maxStorageMb        Int      @default(1024) @map("max_storage_mb")
+  maxMonthlyImportRows Int     @default(10000) @map("max_monthly_import_rows")
+  features            Json     @default("{}")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subscriptions       Subscription[]
+
+  @@map("subscription_plans")
+}
+
+/// Workspace-level subscription contract.
+model Subscription {
+  id                     String             @id @default(uuid()) @db.Uuid
+  workspaceId            String             @unique @map("workspace_id") @db.Uuid
+  planId                 String             @map("plan_id") @db.Uuid
+  status                 SubscriptionStatus @default(TRIAL)
+  billingInterval        BillingInterval    @default(MONTHLY) @map("billing_interval")
+  currentPeriodStart     DateTime           @default(now()) @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd       DateTime           @map("current_period_end") @db.Timestamptz(6)
+  trialEndsAt            DateTime?          @map("trial_ends_at") @db.Timestamptz(6)
+  canceledAt             DateTime?          @map("canceled_at") @db.Timestamptz(6)
+  provider               PaymentProvider    @default(MANUAL)
+  externalCustomerId     String?            @map("external_customer_id") @db.VarChar(255)
+  externalSubscriptionId String?            @map("external_subscription_id") @db.VarChar(255)
+  metadata               Json               @default("{}")
+  createdAt              DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace              Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  plan                   SubscriptionPlan   @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId])
+  @@index([planId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+/// Monthly resource usage counters per workspace.
+model UsageRecord {
+  id          String      @id @default(uuid()) @db.Uuid
+  workspaceId String      @map("workspace_id") @db.Uuid
+  metric      UsageMetric
+  period      String      @db.VarChar(7) // Format: YYYY-MM
+  quantity    BigInt      @default(0)
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, metric, period])
+  @@index([workspaceId])
+  @@map("usage_records")
+}
+
+// ==============================================================================
+// 4. DATA VAULT & INGESTION PIPELINE MODELS
+// ==============================================================================
+
+/// Metadata record for files uploaded to S3 / Silo Data Vault.
+model FileRecord {
+  id               String     @id @default(uuid()) @db.Uuid
+  workspaceId      String     @map("workspace_id") @db.Uuid
+  originalFilename String     @map("original_filename") @db.VarChar(255)
+  storageKey       String     @unique @map("storage_key") @db.VarChar(512)
+  bucket           String     @default("northactive-data-vault") @db.VarChar(100)
+  mimeType         String     @map("mime_type") @db.VarChar(100)
+  sizeBytes        BigInt     @map("size_bytes")
+  checksumSha256   String     @map("checksum_sha256") @db.VarChar(64)
+  status           FileStatus @default(PENDING)
+  metadata         Json       @default("{}")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  workspace        Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  importJobs       ImportJob[]
+
+  @@index([workspaceId, status, createdAt(sort: Desc)])
+  @@index([workspaceId, checksumSha256])
+  @@map("file_records")
+}
+
+/// Asynchronous tabular ingestion job state machine.
+model ImportJob {
+  id                 String               @id @default(uuid()) @db.Uuid
+  workspaceId        String               @map("workspace_id") @db.Uuid
+  fileRecordId       String               @map("file_record_id") @db.Uuid
+  domain             ImportDomain
+  status             ImportStatus         @default(QUEUED)
+  totalRows          Int                  @default(0) @map("total_rows")
+  processedRows      Int                  @default(0) @map("processed_rows")
+  successfulRows     Int                  @default(0) @map("successful_rows")
+  failedRows         Int                  @default(0) @map("failed_rows")
+  reconciliationHash String?              @map("reconciliation_hash") @db.VarChar(64)
+  startedAt          DateTime?            @map("started_at") @db.Timestamptz(6)
+  completedAt        DateTime?            @map("completed_at") @db.Timestamptz(6)
+  errorMessage       String?              @map("error_message") @db.Text
+  metadata           Json                 @default("{}")
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  workspace          Workspace            @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  fileRecord         FileRecord           @relation(fields: [fileRecordId], references: [id], onDelete: Restrict)
+  rowErrors          ImportJobRowError[]
+
+  @@index([workspaceId, status, createdAt(sort: Desc)])
+  @@index([fileRecordId])
+  @@map("import_jobs")
+}
+
+/// Detailed row-level validation error tracking for import jobs.
+model ImportJobRowError {
+  id           String    @id @default(uuid()) @db.Uuid
+  importJobId  String    @map("import_job_id") @db.Uuid
+  rowIndex     Int       @map("row_index")
+  columnName   String?   @map("column_name") @db.VarChar(100)
+  errorCode    String    @map("error_code") @db.VarChar(100)
+  rawValue     String?   @map("raw_value") @db.Text
+  errorMessage String    @map("error_message") @db.Text
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  importJob    ImportJob @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+
+  @@index([importJobId, rowIndex])
+  @@map("import_job_row_errors")
+}
+
+// ==============================================================================
+// 5. COMPLIANCE, NOTIFICATIONS & SYSTEM INTEGRITY
+// ==============================================================================
+
+/// Append-only immutable audit trail for governance and compliance.
+model AuditLog {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  workspaceId    String?   @map("workspace_id") @db.Uuid
+  userId         String?   @map("user_id") @db.Uuid
+  action         String    @db.VarChar(100)
+  resourceType   String    @map("resource_type") @db.VarChar(100)
+  resourceId     String?   @map("resource_id") @db.VarChar(100)
+  requestId      String?   @map("request_id") @db.VarChar(100)
+  ipAddress      String?   @map("ip_address") @db.VarChar(50)
+  userAgent      String?   @map("user_agent") @db.Text
+  previousState  Json?     @map("previous_state")
+  newState       Json?     @map("new_state")
+  metadata       Json      @default("{}")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  workspace      Workspace?   @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([organizationId, resourceType, resourceId])
+  @@index([workspaceId])
+  @@index([userId])
+  @@map("audit_logs")
+}
+
+/// Operational and user-facing notifications.
+model Notification {
+  id          String           @id @default(uuid()) @db.Uuid
+  userId      String           @map("user_id") @db.Uuid
+  workspaceId String?          @map("workspace_id") @db.Uuid
+  title       String           @db.VarChar(255)
+  message     String           @db.Text
+  type        NotificationType @default(INFO)
+  isRead      Boolean          @default(false) @map("is_read")
+  readAt      DateTime?        @map("read_at") @db.Timestamptz(6)
+  linkUrl     String?          @map("link_url") @db.VarChar(512)
+  metadata    Json             @default("{}")
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace?       @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt(sort: Desc)])
+  @@index([workspaceId])
+  @@map("notifications")
+}
+
+/// Distributed idempotency locks and cached responses.
+model IdempotencyKey {
+  id              String    @id @default(uuid()) @db.Uuid
+  workspaceId     String    @map("workspace_id") @db.Uuid
+  key             String    @db.VarChar(255)
+  responseStatus  Int       @map("response_status")
+  responsePayload Json      @map("response_payload")
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}

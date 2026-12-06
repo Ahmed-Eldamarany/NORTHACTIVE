@@ -290,6 +290,71 @@ async function processInventoryUpdated(tx, { workspaceId, connection, payload })
   };
 }
 
+async function processAttendanceEvent(tx, { workspaceId, connection, eventType, payload }) {
+  const wsRows = await tx.$queryRaw`
+    SELECT "organization_id" AS "organizationId"
+    FROM "public"."workspaces"
+    WHERE "id" = ${workspaceId}::uuid
+    LIMIT 1
+  `;
+  const orgId = wsRows[0]?.organizationId;
+  if (!orgId) {
+    return { status: 'failed', resultSummary: null, errorMessage: 'Workspace organization not found' };
+  }
+
+  const branchId = payload?.branchId || connection.target_branch_id || null;
+  const employeeName = String(payload?.employeeName || payload?.employee_name || 'Branch Employee').trim();
+  const deviceUserId = payload?.deviceUserId || payload?.device_user_id || 'FP-101';
+  const normalizedType = String(eventType || '').toLowerCase();
+  const rawPunch = String(payload?.punchType || payload?.eventType || '').toUpperCase();
+  const attendanceEvent =
+    normalizedType === 'attendance.check_out' || rawPunch === 'CHECK_OUT' ? 'CHECK_OUT' : 'CHECK_IN';
+
+  let memberId = payload?.memberId || null;
+  if (!memberId && payload?.employeeEmail) {
+    const memberRows = await tx.$queryRaw`
+      SELECT om."id"
+      FROM "public"."organization_members" om
+      JOIN "public"."users" u ON u."id" = om."user_id"
+      WHERE om."organization_id" = ${orgId}::uuid
+        AND LOWER(u."email") = LOWER(${String(payload.employeeEmail)})
+        AND om."deleted_at" IS NULL
+      LIMIT 1
+    `;
+    memberId = memberRows[0]?.id ?? null;
+  }
+
+  const inserted = await tx.$queryRaw`
+    INSERT INTO "public"."branch_attendance_logs" (
+      "organization_id", "branch_id", "member_id", "employee_name", "device_user_id", "event_type", "source_connection_id", "recorded_at"
+    )
+    VALUES (
+      ${orgId}::uuid,
+      NULLIF(${branchId ?? ''}, '')::uuid,
+      NULLIF(${memberId ?? ''}, '')::uuid,
+      ${employeeName},
+      ${String(deviceUserId)},
+      ${attendanceEvent},
+      ${connection.id}::uuid,
+      CURRENT_TIMESTAMP
+    )
+    RETURNING "id", "event_type" AS "eventType", "recorded_at" AS "recordedAt"
+  `;
+
+  return {
+    status: 'processed',
+    resultSummary: {
+      action: normalizedType || 'biometric.punch',
+      attendanceId: inserted[0]?.id,
+      employeeName,
+      deviceUserId: String(deviceUserId),
+      attendanceEvent,
+      branchId
+    },
+    errorMessage: null
+  };
+}
+
 async function processWebhookPayload(tx, { workspaceId, connection, eventType, payload, userId = null }) {
   const normalizedType = String(eventType || '').toLowerCase();
   if (normalizedType === 'order.created' || normalizedType === 'orders/create') {
@@ -297,6 +362,13 @@ async function processWebhookPayload(tx, { workspaceId, connection, eventType, p
   }
   if (normalizedType === 'inventory.updated') {
     return processInventoryUpdated(tx, { workspaceId, connection, payload });
+  }
+  if (
+    normalizedType === 'attendance.check_in' ||
+    normalizedType === 'attendance.check_out' ||
+    normalizedType === 'biometric.punch'
+  ) {
+    return processAttendanceEvent(tx, { workspaceId, connection, eventType, payload });
   }
   return {
     status: 'processed',
@@ -634,6 +706,47 @@ export class ConnectService {
         duplicate: false,
         event: mapEvent({ ...updatedRows[0], connectionName: connection.name })
       };
+    });
+  }
+
+  static async listAttendance(ctx, { branchId, limit = 30 } = {}) {
+    return runInTenantContext(ctx, async (tx) => {
+      const safeLimit = Math.min(Math.max(Number(limit) || 30, 1), 200);
+      if (branchId) {
+        return tx.$queryRaw`
+          SELECT
+            l."id",
+            l."branch_id" AS "branchId",
+            b."name" AS "branchName",
+            b."code" AS "branchCode",
+            l."member_id" AS "memberId",
+            l."employee_name" AS "employeeName",
+            l."device_user_id" AS "deviceUserId",
+            l."event_type" AS "eventType",
+            l."recorded_at" AS "recordedAt"
+          FROM "public"."branch_attendance_logs" l
+          LEFT JOIN "public"."branches" b ON b."id" = l."branch_id" AND b."deleted_at" IS NULL
+          WHERE l."branch_id" = ${branchId}::uuid
+          ORDER BY l."recorded_at" DESC
+          LIMIT ${safeLimit}
+        `;
+      }
+      return tx.$queryRaw`
+        SELECT
+          l."id",
+          l."branch_id" AS "branchId",
+          b."name" AS "branchName",
+          b."code" AS "branchCode",
+          l."member_id" AS "memberId",
+          l."employee_name" AS "employeeName",
+          l."device_user_id" AS "deviceUserId",
+          l."event_type" AS "eventType",
+          l."recorded_at" AS "recordedAt"
+        FROM "public"."branch_attendance_logs" l
+        LEFT JOIN "public"."branches" b ON b."id" = l."branch_id" AND b."deleted_at" IS NULL
+        ORDER BY l."recorded_at" DESC
+        LIMIT ${safeLimit}
+      `;
     });
   }
 }

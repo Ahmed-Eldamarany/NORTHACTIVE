@@ -3,7 +3,9 @@ import { requirePinnedWorkspace, requireTenantContext } from '../../middlewares/
 import { validate } from '../../middlewares/validate.js';
 import { AnalyticsController } from './analytics.controller.js';
 import {
+  analyticsCompareSchema,
   analyticsFilterQuerySchema,
+  analyticsOptimizeSchema,
   analyticsRecordsQuerySchema
 } from './analytics.validation.js';
 
@@ -27,4 +29,16 @@ analyticsRouter.get(
   '/timeseries',
   validate({ query: analyticsFilterQuerySchema }),
   AnalyticsController.timeseries
+);
+
+analyticsRouter.post(
+  '/optimize/compare',
+  validate({ body: analyticsCompareSchema }),
+  AnalyticsController.compare
+);
+
+analyticsRouter.post(
+  '/optimize',
+  validate({ body: analyticsOptimizeSchema }),
+  AnalyticsController.optimize
 );

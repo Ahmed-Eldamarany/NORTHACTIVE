@@ -11,7 +11,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  ShieldCheck,
   Sparkles,
   TrendingUp
 } from 'lucide-react';
@@ -544,7 +543,7 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
                     required
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder={isAr ? 'أحمد' : 'Ahmed'}
+                    placeholder={isAr ? 'الاسم الأول' : 'First Name'}
                     className="na-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm placeholder-slate-400"
                   />
                 </div>
@@ -558,7 +557,7 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
                     required
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder={isAr ? 'الدمراني' : 'Ali'}
+                    placeholder={isAr ? 'اسم العائلة' : 'Last Name'}
                     className="na-input mt-1.5 w-full rounded-xl px-3.5 py-3 text-sm placeholder-slate-400"
                   />
                 </div>
@@ -660,11 +659,6 @@ export function LoginView({ onAuthenticated, lang = 'en' }) {
             )}
           </motion.button>
         </form>
-
-        <div className="mt-6 flex items-center justify-center gap-2 border-t border-[var(--na-border)] pt-4 text-xs text-[var(--na-muted)]">
-          <ShieldCheck className="h-4 w-4 text-[var(--na-gold)]" aria-hidden="true" />
-          <span>{isAr ? 'عزل بيانات PostgreSQL RLS • مصادقة Scrypt' : 'PostgreSQL RLS • Scrypt Auth • Tenant Isolated'}</span>
-        </div>
       </motion.section>
     </div>
   );

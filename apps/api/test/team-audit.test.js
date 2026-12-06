@@ -89,8 +89,10 @@ describe('Team Management & Audit Trail API (/api/v1/team, /api/v1/audit-logs)',
         await superPrisma.$executeRaw`DELETE FROM "public"."user_sessions" WHERE user_id = ANY(${allUserIds}::uuid[])`;
       }
       if (orgIds.length) {
+        await superPrisma.$executeRaw`DELETE FROM "public"."member_permission_overrides" WHERE organization_id = ANY(${orgIds}::uuid[])`;
         await superPrisma.$executeRaw`DELETE FROM "public"."workspace_members" WHERE organization_id = ANY(${orgIds}::uuid[])`;
         await superPrisma.$executeRaw`DELETE FROM "public"."member_roles" WHERE organization_id = ANY(${orgIds}::uuid[])`;
+        await superPrisma.$executeRaw`DELETE FROM "public"."branches" WHERE organization_id = ANY(${orgIds}::uuid[])`;
         await superPrisma.$executeRaw`DELETE FROM "public"."organization_members" WHERE organization_id = ANY(${orgIds}::uuid[])`;
       }
       if (orgB?.id) {
@@ -280,5 +282,63 @@ describe('Team Management & Audit Trail API (/api/v1/team, /api/v1/audit-logs)',
       .set('X-Organization-Id', orgB.id);
     assert.equal(orgBAudit.status, 200);
     assert.equal(orgBAudit.body.data.length, 0);
+  });
+
+  it('supports branch-scoped member assignment and custom permission overrides', async () => {
+    const adminALogin = await request(app).post('/api/v1/auth/login').send({ email: adminAEmail, password });
+    const adminAToken = adminALogin.body.data.accessToken;
+
+    const brRes = await request(app)
+      .post('/api/v1/branches')
+      .set('Authorization', `Bearer ${adminAToken}`)
+      .set('X-Organization-Id', orgA.id)
+      .set('X-Workspace-Id', wsA.id)
+      .send({ name: 'Org A Branch', code: 'OAB-01', city: 'Riyadh' });
+    assert.equal(brRes.status, 201);
+    const branchId = brRes.body.data.id;
+
+    // Assign opAMember to the branch as manager
+    const assignRes = await request(app)
+      .patch(`/api/v1/team/members/${opAMember.id}/role`)
+      .set('Authorization', `Bearer ${adminAToken}`)
+      .set('X-Organization-Id', orgA.id)
+      .send({ roleSlug: 'manager', branchId });
+    assert.equal(assignRes.status, 200);
+    assert.equal(assignRes.body.data.branchId, branchId);
+    assert.equal(assignRes.body.data.roleSlug, 'manager');
+
+    // List permissions
+    const permsRes = await request(app)
+      .get('/api/v1/team/permissions')
+      .set('Authorization', `Bearer ${adminAToken}`)
+      .set('X-Organization-Id', orgA.id);
+    assert.equal(permsRes.status, 200);
+    assert.ok(Array.isArray(permsRes.body.data) && permsRes.body.data.length > 0);
+
+    const firstCode = permsRes.body.data[0].code;
+    const secondCode = permsRes.body.data[1]?.code;
+
+    // Apply custom permission overrides
+    const putPerms = await request(app)
+      .put(`/api/v1/team/members/${opAMember.id}/permissions`)
+      .set('Authorization', `Bearer ${adminAToken}`)
+      .set('X-Organization-Id', orgA.id)
+      .send({
+        allow: [firstCode],
+        deny: secondCode ? [secondCode] : []
+      });
+    assert.equal(putPerms.status, 200);
+    assert.deepEqual(putPerms.body.data.allow, [firstCode]);
+
+    // Verify GET /team/members returns branch & permissionOverrides
+    const membersRes = await request(app)
+      .get('/api/v1/team/members')
+      .set('Authorization', `Bearer ${adminAToken}`)
+      .set('X-Organization-Id', orgA.id);
+    assert.equal(membersRes.status, 200);
+    const updatedOp = membersRes.body.data.find((m) => m.id === opAMember.id);
+    assert.equal(updatedOp.branchId, branchId);
+    assert.equal(updatedOp.branchCode, 'OAB-01');
+    assert.deepEqual(updatedOp.permissionOverrides.allow, [firstCode]);
   });
 });
