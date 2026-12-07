@@ -1488,8 +1488,9 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
   };
 }
 
-async function queryGemini(question, knowledge) {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+async function queryGemini(question, knowledge, verifiedDraft = null) {
+  const apiKey = process.env.GEMINI_API_KEY !== undefined ? process.env.GEMINI_API_KEY : env.GEMINI_API_KEY;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
   const compactContext = {
     businessProfile: knowledge.profile,
     branches: knowledge.branches.map((b) => ({
@@ -1508,7 +1509,10 @@ async function queryGemini(question, knowledge) {
     recentAttendance: knowledge.attendance.slice(0, 10),
     products: knowledge.products.slice(0, 20),
     inventory: (knowledge.inventory || []).slice(0, 30),
+    salesOrders: (knowledge.salesOrders || []).slice(0, 20),
     transfers: (knowledge.transfers || []).slice(0, 15),
+    periodMetrics: knowledge.periodMetrics || null,
+    allCategories: knowledge.allCategories || [],
     orgWorkspaces: knowledge.orgWorkspaces || [],
     uploadedSheets: knowledge.sheets,
     analyticsSummary: knowledge.summary,
@@ -1521,7 +1525,8 @@ async function queryGemini(question, knowledge) {
     'Answer the user question strictly using the workspace knowledge JSON provided below and the conversation history.',
     'If screenContext is present, explain those on-screen numbers first and, when the user is choosing a plan, recommend exactly one scenario with the reason. Use only numbers that appear in the JSON.',
     'If the user shares new facts about their business, customers, or goals, acknowledge that you learned it.',
-    'Reply in the same language as the user (Egyptian Arabic/Arabic or English). Be concise, practical, and cite exact numbers.',
+    'Reply in the same language as the user (Egyptian Arabic/Arabic or English). Be natural, conversational, concise, practical, and cite exact numbers.',
+    ...(verifiedDraft ? [`VERIFIED_BI_ANALYSIS (preserve these exact numbers and facts while phrasing naturally):\n${verifiedDraft.answer}`] : []),
     `WORKSPACE_KNOWLEDGE_JSON:\n${JSON.stringify(compactContext)}`
   ].join('\n\n');
 
@@ -1922,23 +1927,26 @@ export class AiService {
         return null;
       };
 
-      if (env.GEMINI_API_KEY && !learnedFact) {
+      const deterministic = screenAnswer() || buildDeterministicAnswer(question, knowledge, learnedFact);
+      const activeGeminiKey =
+        process.env.GEMINI_API_KEY !== undefined ? process.env.GEMINI_API_KEY : env.GEMINI_API_KEY;
+
+      if (activeGeminiKey && !learnedFact) {
         try {
-          answer = await queryGemini(question, knowledge);
+          answer = await queryGemini(question, knowledge, deterministic);
           mode = 'gemini';
           citations = [
             `records=${knowledge.summary.overview.totalRecords}`,
             `sheets=${knowledge.sheets.length}`,
             `branches=${knowledge.branches.length}`,
-            pageContext ? 'screen-context' : 'workspace'
+            pageContext ? 'screen-context' : 'workspace',
+            ...(deterministic?.citations || [])
           ];
         } catch {
-          const deterministic = screenAnswer() || buildDeterministicAnswer(question, knowledge, learnedFact);
           answer = deterministic.answer;
           citations = deterministic.citations;
         }
       } else {
-        const deterministic = screenAnswer() || buildDeterministicAnswer(question, knowledge, learnedFact);
         answer = deterministic.answer;
         citations = deterministic.citations;
         if (pageContext && isScreenQuestion(question) && !learnedFact) {

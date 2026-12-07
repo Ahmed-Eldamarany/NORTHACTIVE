@@ -19,6 +19,7 @@ describe('AI Assistant API (/api/v1/ai/query)', () => {
   const password = 'AiPassword!2026';
 
   before(async () => {
+    process.env.GEMINI_API_KEY = '';
     superPrisma = new PrismaClient({ datasources: { db: { url: SUPER_DB_URL } } });
     const roleAdmin = await superPrisma.role.findFirstOrThrow({
       where: { slug: 'admin', isSystem: true }
