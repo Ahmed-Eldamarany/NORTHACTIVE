@@ -8,23 +8,112 @@ import { DataVaultService } from '../data-vault/data-vault.service.js';
 import { TeamService } from '../team/team.service.js';
 
 function isArabicText(text) {
-  return /[\u0600-\u06FF]/.test(text);
+  return /[\u0600-\u06FF]/.test(String(text || ''));
+}
+
+export function normalizeArabic(text) {
+  return String(text || '')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي');
+}
+
+export function normalizeText(text) {
+  return normalizeArabic(String(text || '').toLowerCase())
+    .replace(/[؟?!.,،:;()[\]{}"'`/\\|+*=~<>@#$%^&]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenize(normText) {
+  return normText ? normText.split(' ').filter(Boolean) : [];
+}
+
+function damerauLevenshtein(a, b) {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > 2) return 99;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let val = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        val = Math.min(val, dp[i - 2][j - 2] + cost);
+      }
+      dp[i][j] = val;
+    }
+  }
+  return dp[m][n];
+}
+
+function makeQueryCtx(question) {
+  const raw = String(question || '').trim();
+  const norm = normalizeText(raw);
+  const tokens = tokenize(norm);
+  return { raw, norm, tokens, ar: isArabicText(raw) };
+}
+
+function hasKeyword(qCtx, keyword) {
+  const nk = normalizeText(keyword);
+  if (!nk) return false;
+  if (nk.includes(' ')) {
+    return qCtx.norm.includes(nk);
+  }
+  if (qCtx.tokens.includes(nk)) return true;
+  if (nk.length >= 3 && qCtx.norm.includes(nk)) return true;
+  if (nk.length >= 4) {
+    return qCtx.tokens.some((t) => t.length >= 4 && damerauLevenshtein(t, nk) <= 1);
+  }
+  return false;
+}
+
+function hasWord(qCtx, word) {
+  const nw = normalizeText(word);
+  if (!nw) return false;
+  if (nw.includes(' ')) return qCtx.norm.includes(nw);
+  if (qCtx.tokens.includes(nw)) return true;
+  if (nw.length >= 4) {
+    return qCtx.tokens.some((t) => t.length >= 4 && damerauLevenshtein(t, nw) <= 1);
+  }
+  return false;
+}
+
+function hasAny(qCtx, keywords) {
+  return keywords.some((k) => hasKeyword(qCtx, k));
 }
 
 const TEACH_PATTERNS = [
   /احنا\s+(?:شغالين|بنبيع|بنقدم|بنتعامل)/i,
   /المكان\s+(?:ده\s+)?(?:شغال|بيبيع|بيقدم)/i,
-  /(?:عملاؤنا|العملاء\s+بتوعنا|العملاء\s+عندنا|زبايننا)/i,
+  /(?:عملاونا|العملاء\s+بتوعنا|العملاء\s+عندنا|زبايننا)/i,
   /(?:هدفنا|التارجت|تارجت|خطتنا)/i,
   /(?:تذكر|احفظ|خلي\s+بالك|اعرف\s+ان)/i,
   /\b(?:we\s+sell|we\s+operate|our\s+business|our\s+customers|our\s+clients|our\s+goal|remember\s+that|note\s+that)\b/i
 ];
 
-function extractLearnedFact(question) {
+const QUESTION_WORD_AR_RX =
+  /(?:^|\s)(ايه|اي|ما هي|ما هو|مين|كم|كام|ليه|لماذا|كيف|ازاي|امتي|متي|فين|اين|هل|شو|وش)(?:\s|$)/;
+const QUESTION_WORD_EN_RX =
+  /(?:^|\s)(what|who|which|where|when|why|how|can|do|does|did|is|are|was|were|will|would|could|should)(?:\s|$)/;
+
+export function extractLearnedFact(question) {
   const trimmed = String(question || '').trim();
   if (trimmed.length < 8) return null;
   if (trimmed.endsWith('؟') || trimmed.endsWith('?')) return null;
-  const matched = TEACH_PATTERNS.some((rx) => rx.test(trimmed));
+
+  const norm = normalizeText(trimmed);
+  if (QUESTION_WORD_AR_RX.test(norm) || QUESTION_WORD_EN_RX.test(norm)) {
+    return null;
+  }
+
+  const matched = TEACH_PATTERNS.some((rx) => rx.test(norm));
   return matched ? trimmed : null;
 }
 
@@ -40,8 +129,9 @@ function parseJsonField(val, fallback) {
   return fallback;
 }
 
-function parseTimeRange(question) {
-  const q = String(question || '').toLowerCase();
+export function parseTimeRange(question) {
+  const qCtx = makeQueryCtx(question);
+  const q = qCtx.norm;
   const yearMatch = q.match(/\b(202[0-9])\b/);
   const now = new Date();
   const year = yearMatch ? Number(yearMatch[1]) : now.getUTCFullYear();
@@ -49,45 +139,40 @@ function parseTimeRange(question) {
   const makeUtc = (y, m, d = 1) => new Date(Date.UTC(y, m, d, 0, 0, 0));
 
   if (
-    q.includes('النص الأول') ||
-    q.includes('النصف الأول') ||
     q.includes('النص الاول') ||
     q.includes('النصف الاول') ||
-    q.includes('أول 6 شهور') ||
     q.includes('اول 6 شهور') ||
-    /\bh1\b/.test(q) ||
+    hasWord(qCtx, 'h1') ||
     q.includes('first half')
   ) {
     return { labelAr: `النصف الأول من ${year}`, labelEn: `H1 ${year}`, start: makeUtc(year, 0), end: makeUtc(year, 6) };
   }
   if (
-    q.includes('النص الثاني') ||
     q.includes('النص التاني') ||
+    q.includes('النص الثاني') ||
+    q.includes('النصف التاني') ||
     q.includes('النصف الثاني') ||
-    /\bh2\b/.test(q) ||
+    hasWord(qCtx, 'h2') ||
     q.includes('second half')
   ) {
     return { labelAr: `النصف الثاني من ${year}`, labelEn: `H2 ${year}`, start: makeUtc(year, 6), end: makeUtc(year + 1, 0) };
   }
-  if (q.includes('الربع الأول') || q.includes('الربع الاول') || /\bq1\b/.test(q) || q.includes('first quarter')) {
+  if (q.includes('الربع الاول') || hasWord(qCtx, 'q1') || q.includes('first quarter')) {
     return { labelAr: `الربع الأول ${year}`, labelEn: `Q1 ${year}`, start: makeUtc(year, 0), end: makeUtc(year, 3) };
   }
-  if (q.includes('الربع الثاني') || q.includes('الربع التاني') || /\bq2\b/.test(q) || q.includes('second quarter')) {
+  if (q.includes('الربع التاني') || q.includes('الربع الثاني') || hasWord(qCtx, 'q2') || q.includes('second quarter')) {
     return { labelAr: `الربع الثاني ${year}`, labelEn: `Q2 ${year}`, start: makeUtc(year, 3), end: makeUtc(year, 6) };
   }
-  if (q.includes('الربع الثالث') || q.includes('الربع التالت') || /\bq3\b/.test(q) || q.includes('third quarter')) {
+  if (q.includes('الربع التالت') || q.includes('الربع الثالث') || hasWord(qCtx, 'q3') || q.includes('third quarter')) {
     return { labelAr: `الربع الثالث ${year}`, labelEn: `Q3 ${year}`, start: makeUtc(year, 6), end: makeUtc(year, 9) };
   }
-  if (q.includes('الربع الرابع') || /\bq4\b/.test(q) || q.includes('fourth quarter')) {
+  if (q.includes('الربع الرابع') || hasWord(qCtx, 'q4') || q.includes('fourth quarter')) {
     return { labelAr: `الربع الرابع ${year}`, labelEn: `Q4 ${year}`, start: makeUtc(year, 9), end: makeUtc(year + 1, 0) };
   }
   if (
     q.includes('اخر شهر') ||
-    q.includes('آخر شهر') ||
     q.includes('الشهر الاخير') ||
-    q.includes('الشهر الأخير') ||
     q.includes('اخر 30 يوم') ||
-    q.includes('آخر 30 يوم') ||
     q.includes('past month') ||
     q.includes('past 30 days') ||
     q.includes('last 30 days')
@@ -98,11 +183,7 @@ function parseTimeRange(question) {
   }
   if (
     q.includes('اخر اسبوع') ||
-    q.includes('آخر اسبوع') ||
-    q.includes('اخر أسبوع') ||
-    q.includes('آخر أسبوع') ||
     q.includes('اخر 7 ايام') ||
-    q.includes('آخر 7 أيام') ||
     q.includes('last week') ||
     q.includes('past 7 days')
   ) {
@@ -111,8 +192,8 @@ function parseTimeRange(question) {
     return { labelAr: 'آخر 7 أيام (آخر أسبوع)', labelEn: 'Last 7 Days', start, end };
   }
   if (
-    (q.includes('النهارده') || q.includes('النهاردة') || q.includes('اليوم') || q.includes('today')) &&
-    /(مبيع|ارباح|أرباح|ربح|ايراد|إيراد|sales|revenue|profit)/.test(q)
+    (q.includes('النهارده') || q.includes('اليوم') || hasWord(qCtx, 'today')) &&
+    /(مبيع|ارباح|ربح|ايراد|طلب|sales|revenue|profit|orders)/.test(q)
   ) {
     const start = makeUtc(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
     const end = makeUtc(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
@@ -128,7 +209,7 @@ function parseTimeRange(question) {
     const end = makeUtc(now.getUTCFullYear(), now.getUTCMonth() + 1, 1);
     return { labelAr: 'هذا الشهر', labelEn: 'This Month', start, end };
   }
-  if (q.includes('هذه السنة') || q.includes('هذا العام') || q.includes('السنة دي') || q.includes('this year') || yearMatch) {
+  if (q.includes('هذه السنه') || q.includes('هذا العام') || q.includes('السنه دي') || q.includes('this year') || yearMatch) {
     return { labelAr: `عام ${year}`, labelEn: `Year ${year}`, start: makeUtc(year, 0), end: makeUtc(year + 1, 0) };
   }
   return null;
@@ -142,7 +223,10 @@ function buildPerformanceDecisions(knowledge, ar) {
   const decisions = [];
 
   if (lowStockItems.length > 0) {
-    const items = lowStockItems.slice(0, 3).map((i) => `${i.productName} (${i.branchName}: ${i.quantity}/${i.reorderLevel})`).join(ar ? '، ' : ', ');
+    const items = lowStockItems
+      .slice(0, 3)
+      .map((i) => `${i.productName} (${i.branchName}: ${i.quantity}/${i.reorderLevel})`)
+      .join(ar ? '، ' : ', ');
     decisions.push(
       ar
         ? `• قرار مخزون عاجل: إعادة توريد أو تحويل مخزني فوراً للأصناف المنخفضة: ${items}.`
@@ -183,43 +267,129 @@ function buildPerformanceDecisions(knowledge, ar) {
   return decisions;
 }
 
-function findMentionedBranch(question, branches = []) {
-  const q = String(question || '').toLowerCase();
-  const cityAliases = {
-    riyadh: ['الرياض', 'رياض'],
-    jeddah: ['جدة', 'جده'],
-    dammam: ['الدمام', 'دمام'],
-    makkah: ['مكة', 'مكه'],
-    khobar: ['الخبر', 'خبر'],
-    cairo: ['القاهرة', 'القاهره']
-  };
+const CITY_ALIASES = {
+  riyadh: ['الرياض', 'رياض'],
+  jeddah: ['جده', 'جدة'],
+  dammam: ['الدمام', 'دمام'],
+  makkah: ['مكه', 'مكة'],
+  khobar: ['الخبر', 'خبر'],
+  cairo: ['القاهره', 'القاهرة'],
+  alexandria: ['الاسكندريه', 'اسكندريه'],
+  giza: ['الجيزه', 'جيزه']
+};
+
+function findMentionedBranches(question, branches = []) {
+  const qCtx = makeQueryCtx(question);
+  const matched = [];
+  const seen = new Set();
 
   for (const br of branches) {
-    const code = String(br.code || '').toLowerCase();
-    const name = String(br.name || '').toLowerCase();
-    const city = String(br.city || '').toLowerCase();
-    if (code && q.includes(code)) return br;
-    if (name && q.includes(name)) return br;
-    if (city && q.includes(city)) return br;
+    const code = normalizeText(br.code || '');
+    const name = normalizeText(br.name || '');
+    const city = normalizeText(br.city || '');
+    const aliases = (CITY_ALIASES[city] || []).map(normalizeText);
 
-    const aliases = cityAliases[city] || [];
-    if (aliases.some((alias) => q.includes(alias))) return br;
+    const words = name
+      .split(' ')
+      .filter((w) => w.length >= 4 && !['branch', 'store', 'main', 'central', 'port', 'فرع', 'الفرع'].includes(w));
 
-    const words = name.split(/\s+/).filter((w) => w.length >= 4 && !['branch', 'store', 'main'].includes(w));
-    if (words.some((w) => q.includes(w))) return br;
+    const hit =
+      (code && qCtx.norm.includes(code)) ||
+      (name && qCtx.norm.includes(name)) ||
+      (city && hasKeyword(qCtx, city)) ||
+      aliases.some((alias) => hasKeyword(qCtx, alias)) ||
+      words.some((w) => hasKeyword(qCtx, w));
+
+    if (hit && !seen.has(br.id)) {
+      seen.add(br.id);
+      matched.push(br);
+    }
+  }
+  return matched;
+}
+
+const GENERIC_BRANCH_WORDS = new Set([
+  'الفرع', 'فروع', 'النشطه', 'النشط', 'الموجوده', 'المسجله', 'اعلي', 'افضل', 'احسن', 'كل', 'جميع', 'اي', 'كام', 'كم',
+  'مبيعات', 'موظفين', 'مخزون', 'مدير', 'حاله', 'بين', 'الي', 'من', 'في', 'عن', 'ده', 'دي', 'اللي',
+  'branch', 'branches', 'all', 'active', 'inactive', 'top', 'best', 'highest', 'sales', 'staff', 'stock',
+  'inventory', 'manager', 'status', 'the', 'is', 'in', 'at', 'of', 'with', 'and', 'or', 'are', 'our'
+]);
+
+function detectUnknownBranchQuery(question, mentionedBranches) {
+  if (mentionedBranches.length > 0) return null;
+  const norm = normalizeText(question);
+  const arMatch = norm.match(/(?:^|\s)فرع\s+(\S+)/);
+  if (arMatch && arMatch[1] && !GENERIC_BRANCH_WORDS.has(arMatch[1]) && arMatch[1].length >= 3) {
+    return arMatch[1];
+  }
+  const enMatch = norm.match(/\b(\S+)\s+branch\b/) || norm.match(/\bbranch\s+(\S+)\b/);
+  if (enMatch && enMatch[1] && !GENERIC_BRANCH_WORDS.has(enMatch[1]) && enMatch[1].length >= 3) {
+    return enMatch[1];
   }
   return null;
 }
 
-function isScreenQuestion(question) {
-  const q = String(question || '').toLowerCase();
-  return /الأرقام|الارقام|الصفحة|الحلول|الحل الأنسب|الحل الامثل|الحل الأمثل|سيناريو|اعتماد|أي حل|اى حل|ايه الحل|أنسب حل|قارن|التصنيف|الفترة|المحدد|these numbers|on this page|which (plan|solution|scenario)|explain (this|these|the)|adopt/.test(
-    q
-  );
+function resolveBranchFromHistory(question, recentChat = [], branches = []) {
+  const qCtx = makeQueryCtx(question);
+  if (hasAny(qCtx, ['كام', 'كم', 'عدد', 'يوم', 'شيت', 'ملف', 'pdf', 'كل الفروع', 'جميع الفروع', 'how many', 'all branches', 'best day'])) {
+    return null;
+  }
+  const isFollowUp = hasAny(qCtx, [
+    'مخزونه', 'موظفينه', 'مبيعاته', 'مديره', 'وضعه', 'اخباره', 'الباقي', 'بتاعه', 'فيه', 'عنده',
+    'its stock', 'its staff', 'its sales', 'its manager', 'that branch'
+  ]);
+  if (!isFollowUp) return null;
+
+  for (let i = recentChat.length - 1; i >= 0; i--) {
+    const found = findMentionedBranches(recentChat[i]?.content || '', branches);
+    if (found.length > 0) return found[0];
+  }
+  return null;
 }
 
-function explainScreen(question, pageContext) {
-  const ar = isArabicText(question);
+function findMentionedProduct(question, products = []) {
+  const qCtx = makeQueryCtx(question);
+  let best = null;
+  let bestScore = 0;
+
+  for (const p of products) {
+    const sku = normalizeText(p.sku || '');
+    const name = normalizeText(p.name || '');
+    let score = 0;
+
+    if (sku && qCtx.norm.includes(sku)) score += 100;
+    if (name && qCtx.norm.includes(name)) score += 80;
+
+    const words = name.split(' ').filter((w) => w.length >= 3);
+    const matchedWords = words.filter((w) => hasKeyword(qCtx, w));
+    if (matchedWords.length >= 2) {
+      score += matchedWords.length * 20;
+    } else if (matchedWords.length === 1 && matchedWords[0].length >= 5) {
+      score += 15;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
+    }
+  }
+  return bestScore > 0 ? best : null;
+}
+
+function isScreenQuestion(question) {
+  const qCtx = makeQueryCtx(question);
+  return hasAny(qCtx, [
+    'الارقام', 'الصفحه', 'الحلول', 'الحل الانسب', 'الحل الامثل', 'سيناريو', 'اعتماد',
+    'اي حل', 'انسب حل', 'قارن', 'التصنيف', 'الفتره', 'المحدد', 'اركز', 'اعلي قيمه', 'ليه التصنيف',
+    'these numbers', 'on this page', 'this page', 'which plan', 'which solution', 'which scenario',
+    'explain this', 'explain these', 'explain the', 'adopt', 'why is this category', 'which period',
+    'focus on', 'four plans', 'highest', 'top category'
+  ]);
+}
+
+function explainScreen(question, pageContext, knowledge = {}) {
+  const qCtx = makeQueryCtx(question);
+  const ar = qCtx.ar;
   const scenarios = Array.isArray(pageContext?.scenarios) ? pageContext.scenarios : [];
   const ranked = [...scenarios].sort((a, b) => Number(b.profit || 0) - Number(a.profit || 0));
   const best = ranked[0];
@@ -229,6 +399,80 @@ function explainScreen(question, pageContext) {
   const chosen = scenarios.find((s) => s.id === pageContext?.chosenScenario);
   const money = (n) => Number(n || 0).toLocaleString();
 
+  // 1) Question-specific: Why is this category the highest?
+  if (hasAny(qCtx, ['التصنيف', 'category', 'ليه', 'why']) && !hasAny(qCtx, ['الفتره', 'period', 'سيناريو', 'حلول', 'plans'])) {
+    const topCat = pageContext?.topCategory;
+    const topAmt = Number(pageContext?.topCategoryAmount || 0);
+    const totalVal = Number(pageContext?.totalValue || 0);
+    const sharePct = totalVal > 0 ? Math.round((topAmt / totalVal) * 1000) / 10 : null;
+    const allCats = (knowledge.summary?.topCategories || []).slice(0, 4);
+
+    if (ar) {
+      const lines = [
+        topCat
+          ? `تصنيف «${topCat}» هو الأعلى قيمة على الشاشة بإجمالي ${money(topAmt)}${sharePct !== null ? ` (يمثل ${sharePct}% من إجمالي قيمة الصفحة البالغة ${money(totalVal)})` : ''}.`
+          : `لا يوجد تصنيف متصدر محدد على الشاشة حالياً (إجمالي الصفحة: ${money(totalVal)}).`
+      ];
+      if (allCats.length > 1) {
+        lines.push(`ترتيب التصنيفات للمقارنة: ${allCats.map((c) => `${c.category} (${money(c.totalAmount)})`).join('، ')}.`);
+      }
+      lines.push('التفسير العملي: هذا التصنيف يقود الإيرادات أو حجم السجلات في القسم الحالي، ويُنصح بمراجعة مخزونه عبر الفروع وتوجيه ميزانية إعادة التوريد له أولاً.');
+      return { answer: lines.join('\n'), citations: ['analytics-screen', 'top-category'] };
+    }
+
+    const lines = [
+      topCat
+        ? `"${topCat}" is the highest category on this screen at ${money(topAmt)}${sharePct !== null ? ` (${sharePct}% of the page total ${money(totalVal)})` : ''}.`
+        : `No top category is highlighted on this screen yet (page total: ${money(totalVal)}).`
+    ];
+    if (allCats.length > 1) {
+      lines.push(`Category ranking: ${allCats.map((c) => `${c.category} (${money(c.totalAmount)})`).join(', ')}.`);
+    }
+    lines.push('Practical takeaway: This category drives the largest share of value in the current view — prioritize its stock availability across branches.');
+    return { answer: lines.join('\n'), citations: ['analytics-screen', 'top-category'] };
+  }
+
+  // 2) Question-specific: Which period should I focus on?
+  if (hasAny(qCtx, ['الفتره', 'اركز', 'period', 'focus']) && !hasAny(qCtx, ['سيناريو', 'حلول', 'plans', 'adopt'])) {
+    const ts = Array.isArray(knowledge.timeseries) ? knowledge.timeseries : [];
+    const sorted = [...ts].sort((a, b) => Number(b.totalAmount || 0) - Number(a.totalAmount || 0));
+    const peak = sorted[0];
+    const low = sorted[sorted.length - 1];
+
+    if (ar) {
+      const lines = [];
+      if (pageContext?.focusLabel) {
+        lines.push(`الفترة المحددة حالياً على الشاشة: ${pageContext.focusLabel}${pageContext.focusDetail ? ` — ${pageContext.focusDetail}` : ''}.`);
+      }
+      if (peak) {
+        lines.push(`• فترة الذروة للتركيز والتوسع: ${peak.date} بإجمالي ${money(peak.totalAmount)} (${peak.totalQuantity} وحدة).`);
+      }
+      if (low && low.date !== peak?.date) {
+        lines.push(`• الفترة الأقل أداءً للمعالجة: ${low.date} بإجمالي ${money(low.totalAmount)} — راجع أسباب الانخفاض أو نقص المخزون خلالها.`);
+      }
+      if (lines.length === 0) {
+        lines.push(`إجمالي السجلات المعروضة ${pageContext?.totalRecords ?? 0} بقيمة ${money(pageContext?.totalValue)}. اختر نقطة على الرسم البياني لتحديد فترة معينة.`);
+      }
+      return { answer: lines.join('\n'), citations: ['analytics-screen', 'period-focus'] };
+    }
+
+    const lines = [];
+    if (pageContext?.focusLabel) {
+      lines.push(`Currently focused period on screen: ${pageContext.focusLabel}${pageContext.focusDetail ? ` — ${pageContext.focusDetail}` : ''}.`);
+    }
+    if (peak) {
+      lines.push(`• Peak period to double down on: ${peak.date} at ${money(peak.totalAmount)} (${peak.totalQuantity} units).`);
+    }
+    if (low && low.date !== peak?.date) {
+      lines.push(`• Weakest period to investigate: ${low.date} at ${money(low.totalAmount)} — check stockouts or demand drops.`);
+    }
+    if (lines.length === 0) {
+      lines.push(`Showing ${pageContext?.totalRecords ?? 0} records totaling ${money(pageContext?.totalValue)}. Click a chart point to focus a specific period.`);
+    }
+    return { answer: lines.join('\n'), citations: ['analytics-screen', 'period-focus'] };
+  }
+
+  // 3) General screen reading & OR Optimizer scenario comparison
   if (ar) {
     const lines = ['قراءة الصفحة دي من الأرقام اللي قدامك:'];
     if (pageContext?.totalRecords != null) {
@@ -304,55 +548,71 @@ function explainScreen(question, pageContext) {
   return { answer: lines.join('\n'), citations: ['analytics-screen'] };
 }
 
-function searchUploadedFiles(question, sheets = []) {
-  const stopWords = new Set([
-    'what', 'which', 'where', 'when', 'how', 'many', 'does', 'this', 'that', 'with', 'from', 'the', 'and', 'for', 'are',
-    'ايه', 'إيه', 'كام', 'كم', 'عندنا', 'موجود', 'في', 'من', 'على', 'علي', 'عن', 'اللي', 'ده', 'دي', 'هل', 'ما', 'هو', 'هي'
-  ]);
-  const terms = String(question || '')
-    .toLowerCase()
-    .split(/[\s؟?!.,،:;()[\]{}"']+/)
-    .filter((t) => t.length >= 3 && !stopWords.has(t));
+const SEARCH_STOP_WORDS = new Set([
+  'what', 'which', 'where', 'when', 'how', 'many', 'does', 'this', 'that', 'with', 'from', 'the', 'and', 'for', 'are',
+  'search', 'find', 'total', 'sum', 'sales', 'revenue', 'sheet', 'sheets', 'file', 'files', 'pdf', 'excel', 'csv', 'about',
+  'ايه', 'اي', 'كام', 'كم', 'عندنا', 'موجود', 'في', 'من', 'علي', 'عن', 'اللي', 'ده', 'دي', 'هل', 'ما', 'هو', 'هي',
+  'ابحث', 'دور', 'شيت', 'ملف', 'ملفات', 'اجمالي', 'مجموع', 'مبيعات', 'بي', 'اف'
+].map(normalizeText));
 
+function extractSearchTerms(question) {
+  const norm = normalizeText(question);
+  return tokenize(norm).filter((t) => t.length >= 3 && !SEARCH_STOP_WORDS.has(t));
+}
+
+function searchUploadedFiles(question, sheets = []) {
+  const terms = extractSearchTerms(question);
   if (terms.length === 0) return [];
 
   const matches = [];
   for (const file of sheets) {
     const fileHits = [];
+    let numericSum = 0;
+    let matchedRowCount = 0;
+
     if (file.text) {
       const lines = file.text.split(/\r?\n/).filter((l) => l.trim().length > 0);
       for (const line of lines) {
-        const lower = line.toLowerCase();
+        const lower = normalizeText(line);
         if (terms.some((t) => lower.includes(t))) {
-          fileHits.push(line.trim().slice(0, 180));
-          if (fileHits.length >= 4) break;
+          if (fileHits.length < 4) fileHits.push(line.trim().slice(0, 180));
         }
       }
     }
-    if (fileHits.length < 4 && Array.isArray(file.sampleRows)) {
+    if (Array.isArray(file.sampleRows)) {
       for (const row of file.sampleRows) {
         const joined = row.join(' | ');
-        const lower = joined.toLowerCase();
+        const lower = normalizeText(joined);
         if (terms.some((t) => lower.includes(t))) {
-          fileHits.push(joined.slice(0, 180));
-          if (fileHits.length >= 4) break;
+          matchedRowCount += 1;
+          if (fileHits.length < 4) fileHits.push(joined.slice(0, 180));
+          // Sum the last numeric-looking cell if available (common amount column)
+          const numericCells = row
+            .map((cell) => Number(String(cell ?? '').replace(/[^0-9.-]/g, '')))
+            .filter((n) => Number.isFinite(n) && n > 0);
+          if (numericCells.length > 0) {
+            numericSum += numericCells[numericCells.length - 1];
+          }
         }
       }
     }
     if (fileHits.length > 0) {
-      matches.push({ fileName: file.fileName, excerpts: fileHits });
+      matches.push({ fileName: file.fileName, excerpts: fileHits, matchedRowCount, numericSum });
     }
   }
   return matches;
 }
 
-function buildConversationalTurn(question, knowledge) {
-  const ar = isArabicText(question);
-  const q = String(question || '').trim().toLowerCase();
+function buildConversationalTurn(qCtx, knowledge) {
+  const ar = qCtx.ar;
+  const q = qCtx.norm;
   const { branches, staff, sheets, summary } = knowledge;
   const liveSalesAmount = summary?.commerce?.liveSalesAmount ?? 0;
 
-  if (/^(اهلا|أهلا|ازيك|عامل ايه|السلام عليكم|صباح الخير|مساء الخير|هاي|مرحبا|hi|hello|hey|good morning|good evening)[\s!؟?.,]*$/i.test(q) || (q.length <= 24 && /(ازيك|عامل ايه|السلام عليكم|صباح الخير|مساء الخير|how are you)/.test(q))) {
+  const isGreeting =
+    /^(اهلا|ازيك|عامل ايه|السلام عليكم|صباح الخير|مساء الخير|هاي|مرحبا|hi|hello|hey|good morning|good evening)$/.test(q) ||
+    (q.length <= 24 && /(ازيك|عامل ايه|السلام عليكم|صباح الخير|مساء الخير|how are you)/.test(q));
+  if (isGreeting) {
     return {
       answer: ar
         ? `أهلاً بك! أنا مساعد NORTHACTIVE الذكي، متصل الآن ببياناتك الحية (${branches.length} فروع، ${staff.length} أعضاء، و${sheets.length} ملفات/شيتات بإجمالي مبيعات حية ${liveSalesAmount.toLocaleString()}).\nتحب نتكلم عن إيه النهاردة؟ تقدر تسألني عن أداء أي فرع، مقارنة الفروع، أرباح فترة معينة، النواقص، أو حتى محتوى أي شيت أو PDF.`
@@ -361,7 +621,7 @@ function buildConversationalTurn(question, knowledge) {
     };
   }
 
-  if (/^(شكرا|شكراً|تسلم|ممتاز|تمام|حلو|عاش|thanks|thank you|great|awesome|cool|ok)[\s!؟?.,]*$/i.test(q)) {
+  if (/^(شكرا|تسلم|ممتاز|تمام|حلو|عاش|thanks|thank you|great|awesome|cool|ok)$/.test(q)) {
     return {
       answer: ar
         ? 'العفو! تحت أمرك في أي وقت. لو حابب نراجع خطوة تانية أو نحلل قرار من بحوث العمليات، قولي فوراً.'
@@ -370,7 +630,7 @@ function buildConversationalTurn(question, knowledge) {
     };
   }
 
-  if (/(انت مين|مين انت|بتعمل ايه|تقدر تساعدني|تعرف تعمل ايه|who are you|what can you do|help me)/.test(q)) {
+  if (hasAny(qCtx, ['انت مين', 'مين انت', 'بتعمل ايه', 'تقدر تساعدني', 'تعرف تعمل ايه', 'who are you', 'what can you do', 'help me'])) {
     return {
       answer: ar
         ? `أنا المساعد التنفيذي لنظام NORTHACTIVE. أقدر أساعدك بشكل عملي في:\n• متابعة ومقارنة الفروع (${branches.length} فروع) ومعرفة مدير وطاقم وبصمة كل فرع.\n• تحليل المبيعات والأرباح لأي فترة زمنية (آخر شهر، آخر أسبوع، H1/H2، أو أفضل يوم).\n• قراءة والبحث داخل الشيتات والـ PDFs المرفوعة في Data Vault.\n• تحليل الأداء واقتراح قرارات تنفيذية مبنية على المخزون والسيولة.`
@@ -382,26 +642,29 @@ function buildConversationalTurn(question, knowledge) {
   return null;
 }
 
-function resolveBranchFromHistory(question, recentChat = [], branches = []) {
-  const q = String(question || '').toLowerCase();
-  if (/(كام|كم|عدد|يوم|شيت|ملف|pdf|كل الفروع|جميع الفروع|how many|all branches|best day)/.test(q)) {
-    return null;
-  }
-  const isFollowUp = /(مخزونه|موظفينه|مبيعاته|مديره|وضعه|اخباره|أخباره|الباقي|بتاعه|فيه|عنده|its stock|its staff|its sales|its manager|that branch)/.test(q);
-  if (!isFollowUp) return null;
-
-  for (let i = recentChat.length - 1; i >= 0; i--) {
-    const found = findMentionedBranch(recentChat[i]?.content || '', branches);
-    if (found) return found;
-  }
-  return null;
+function formatPeriodLabel(pm, ar) {
+  return ar ? pm.labelAr : pm.labelEn;
 }
 
 function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
-  const ar = isArabicText(question);
-  const q = question.toLowerCase();
-  const { summary, timeseries = [], profile, branches, staff, attendance, products, inventory = [], sheets, customers, recentChat = [] } = knowledge;
-  const { overview, byDomain, topCategories } = summary;
+  const qCtx = makeQueryCtx(question);
+  const ar = qCtx.ar;
+  const {
+    summary,
+    timeseries = [],
+    profile,
+    branches = [],
+    staff = [],
+    attendance = [],
+    products = [],
+    inventory = [],
+    salesOrders = [],
+    transfers = [],
+    sheets = [],
+    recentChat = []
+  } = knowledge;
+
+  const { overview, byDomain = [], topCategories = [] } = summary;
   const commerce = summary.commerce || {};
   const salesByBranch = commerce.salesByBranch || [];
   const lowStockItems = commerce.lowStockItems || [];
@@ -417,122 +680,158 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
     };
   }
 
-  const chatTurn = buildConversationalTurn(question, knowledge);
+  const chatTurn = buildConversationalTurn(qCtx, knowledge);
   if (chatTurn) return chatTurn;
 
-  // Branch comparison ("قارن بين الفروع", "compare branches")
-  if (
-    (q.includes('قارن') || q.includes('مقارن') || q.includes('الفرق بين') || q.includes('compare')) &&
-    (q.includes('فرع') || q.includes('فروع') || q.includes('branch'))
-  ) {
-    const rows = branches.map((b) => {
+  // Entity extraction
+  const explicitBranches = findMentionedBranches(question, branches);
+  const followUpBranch = explicitBranches.length === 0 ? resolveBranchFromHistory(question, recentChat, branches) : null;
+  const mentionedBranches = explicitBranches.length > 0 ? explicitBranches : followUpBranch ? [followUpBranch] : [];
+  const unknownBranch = detectUnknownBranchQuery(question, mentionedBranches);
+  const mentionedProduct = findMentionedProduct(question, products);
+
+  const asksCountOrList = hasAny(qCtx, ['كام', 'كم', 'عدد', 'ايه هي', 'ما هي', 'قايمه', 'قائمه', 'اعرض', 'اذكر', 'how many', 'count', 'list', 'which']);
+  const asksActiveOnly = hasAny(qCtx, ['نشط', 'نشطه', 'فعال', 'فعاله', 'active']) && !hasAny(qCtx, ['غير نشط', 'inactive']);
+  const asksInactiveOnly = hasAny(qCtx, ['غير نشط', 'معطل', 'متوقف', 'inactive']);
+  const asksCompare = hasAny(qCtx, ['قارن', 'مقارنه', 'الفرق بين', 'compare', 'comparison', 'versus', 'vs']);
+  const asksBranchWord = hasAny(qCtx, ['فرع', 'فروع', 'branch', 'branches']);
+  const asksSalesWord = hasAny(qCtx, ['مبيع', 'مبيعات', 'ايراد', 'ارباح', 'ربح', 'دخل', 'كاش', 'فلوس', 'sales', 'revenue', 'profit', 'cash']);
+  const asksStaffWord = hasAny(qCtx, ['موظف', 'موظفين', 'فريق', 'طاقم', 'بصم', 'حضور', 'انصراف', 'مدير', 'مدراء', 'staff', 'employee', 'employees', 'team', 'attendance', 'biometric', 'check in', 'check-in', 'check out', 'check-out', 'manager']);
+  const asksStockWord = hasAny(qCtx, ['مخزون', 'ناقص', 'نواقص', 'بضاعه', 'جرد', 'شورتدج', 'قربت تخلص', 'خلص', 'اعاده طلب', 'low stock', 'shortage', 'inventory', 'reorder', 'stock']);
+  const asksProductWord = hasAny(qCtx, ['منتج', 'منتجات', 'اسعار', 'سعر', 'كاتالوج', 'كتالوج', 'product', 'products', 'price', 'prices', 'sku', 'catalog']);
+  const asksTransferWord = hasAny(qCtx, ['تحويل', 'تحويلات', 'نقل مخزون', 'transfer', 'transfers']);
+  const asksOrderWord = hasAny(qCtx, ['طلب', 'طلبات', 'اوردر', 'اوردرات', 'فواتير', 'order', 'orders']) && !hasKeyword(qCtx, 'reorder');
+  const asksDayWord = hasAny(qCtx, ['يوم', 'day', 'peak']);
+  const asksBestOrWorst = hasAny(qCtx, ['افضل', 'احسن', 'اعلي', 'اكبر', 'اسوا', 'اقل', 'best', 'top', 'peak', 'highest', 'worst', 'lowest']);
+  const asksWorstSpecifically = hasAny(qCtx, ['اسوا', 'اقل', 'worst', 'lowest']);
+  const asksOrWord = hasAny(qCtx, ['بحوث العمليات', 'سمبلكس', 'سيمبلكس', 'تحليل الحساسيه', 'اسعار الظل', 'تحسين المخزون', 'operations research', 'simplex', 'shadow price', 'sensitivity analysis', 'linear programming']) || hasWord(qCtx, 'lp');
+  const asksSheetWord = hasAny(qCtx, ['شيت', 'شيتات', 'ملف', 'ملفات', 'اكسل', 'بي دي اف', 'pdf', 'sheet', 'sheets', 'excel', 'csv', 'file', 'files']);
+  const asksSearchWord = hasAny(qCtx, ['ابحث', 'دور', 'اجمالي', 'مجموع', 'search', 'find', 'total', 'sum']);
+  const asksCategoryWord = hasAny(qCtx, ['تصنيف', 'فئه', 'فئات', 'category', 'categories']);
+  const asksPerfWord = hasAny(qCtx, ['تحليل', 'اداء', 'قرار', 'توصي', 'نصيح', 'نعمل ايه', 'رايك', 'analy', 'decision', 'recommend', 'advice', 'action']);
+  const asksSummaryWord = hasAny(qCtx, ['ملخص', 'نظره عامه', 'summary', 'overview']);
+  const asksIdentityWord = hasAny(qCtx, ['شغال', 'نشاط', 'بيبيع', 'بنبيع', 'عملاء', 'عملاونا', 'عملا', 'زبون', 'زباين', 'مجال', 'هدف', 'business', 'customer', 'customers', 'client', 'clients', 'what do we', 'who are', 'purpose']);
+
+  // Score intents
+  const scores = {
+    or_simplex: asksOrWord ? 100 : 0,
+    branch_compare: asksCompare && (asksBranchWord || mentionedBranches.length >= 2) ? 95 : 0,
+    transfers: asksTransferWord ? 90 : 0,
+    branch_staff: asksStaffWord && !asksSalesWord ? (mentionedBranches.length === 1 ? 92 : 78) : 0,
+    branch_count: asksBranchWord && asksCountOrList && !asksStaffWord && !asksSalesWord && !asksCompare && mentionedBranches.length === 0 ? 88 : 0,
+    unknown_branch: unknownBranch && !asksCountOrList ? 87 : 0,
+    product_catalog: (mentionedProduct ? 91 : 0) + (asksProductWord ? 76 : 0) - (asksStockWord ? 15 : 0),
+    low_stock: asksStockWord ? 86 : 0,
+    orders_count: asksOrderWord && (asksCountOrList || !asksSalesWord) ? 84 : 0,
+    timeseries_day: asksDayWord && asksBestOrWorst ? 85 : 0,
+    branch_detail: mentionedBranches.length === 1 ? (knowledge.periodMetrics ? 89 : 80) : 0,
+    time_range_sales: knowledge.periodMetrics ? 83 : 0,
+    sheet_search_agg: 0,
+    sheet_list: 0,
+    top_category: asksCategoryWord && (asksBestOrWorst || asksCountOrList) ? 77 : 0,
+    branch_sales: asksSalesWord || (asksBranchWord && !asksCountOrList) ? 70 : 0,
+    performance_analysis: asksPerfWord && !(asksSummaryWord && !hasAny(qCtx, ['قرار', 'توصي', 'decision', 'recommend', 'advice'])) ? 72 : 0,
+    business_identity: asksIdentityWord ? 74 : 0,
+    workspace_summary: asksSummaryWord ? 75 : 10
+  };
+
+  // Sheet search vs list scoring
+  const searchTerms = extractSearchTerms(question);
+  const fileMatches = sheets.length > 0 ? searchUploadedFiles(question, sheets) : [];
+  if (asksSheetWord && (asksSearchWord || searchTerms.length > 0) && fileMatches.length > 0) {
+    scores.sheet_search_agg = 93;
+  } else if (asksSheetWord && asksSearchWord && searchTerms.length > 0) {
+    scores.sheet_search_agg = 88;
+  } else if (asksSheetWord) {
+    scores.sheet_list = 82;
+  } else if (fileMatches.length > 0 && !asksSalesWord && !asksProductWord && !asksCategoryWord && !asksSummaryWord) {
+    scores.sheet_search_agg = 68;
+  }
+
+  // Pick top-scoring intent
+  const rankedIntents = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const topIntent = rankedIntents[0][0];
+
+  // 1. OR / Simplex LP / Sensitivity Analysis / Shadow Prices
+  if (topIntent === 'or_simplex') {
+    const lowCount = lowStockItems.length;
+    const activeBranches = branches.filter((b) => b.status === 'ACTIVE').length;
+    return {
+      answer: ar
+        ? `نموذج بحوث العمليات (OR Optimizer / Simplex LP) يحل مسألة تعظيم صافي الربح وتوزيع المخزون رياضياً عبر ${activeBranches} فروع نشطة (${branches.length} إجمالاً) مع مراعاة قيود السيولة والطلب.\n• الحل الأمثل (Simplex LP): يحدد الكميات المثلى لكل صنف وفرع بدلاً من التقدير اليدوي (يوجد حالياً ${lowCount} صنف منخفض المخزون يحتاج تغطية).\n• تحليل الحساسية (Sensitivity Analysis): يقيس مدى استقرار الربح لو تغير سعر البيع أو تكلفة التوريد.\n• أسعار الظل (Shadow Prices): توضح مقدار الزيادة في صافي الربح لو أضفنا وحدة واحدة من المورد المقيد (مثل السيولة أو سعة المخزن).\nافتح تبويب «التحليلات ← بحوث العمليات» لمقارنة الحلول الأربعة واعتماد الأنسب.`
+        : `The Operations Research (OR) Optimizer uses Simplex Linear Programming to mathematically maximize net profit and allocate stock across your ${activeBranches} active branches (${branches.length} total) under cash and demand constraints.\n• Simplex LP Solution: Computes exact unit allocations per SKU/branch (currently ${lowCount} low-stock alerts need coverage).\n• Sensitivity Analysis: Shows how much profit/cost parameters can shift before the optimal plan changes.\n• Shadow Prices: Measure the exact marginal profit gained by relaxing a binding constraint (e.g., +1 unit of cash budget or warehouse capacity).\nOpen Analytics → OR Optimizer to compare the four scenarios and adopt one.`,
+      citations: [`or-simplex`, `branches=${branches.length}`, `lowStock=${lowCount}`]
+    };
+  }
+
+  // 2. Branch comparison (filtered if >= 2 branches mentioned)
+  if (topIntent === 'branch_compare') {
+    const targetBranches = mentionedBranches.length >= 2 ? mentionedBranches : branches;
+    const pmBranchMap = new Map((knowledge.periodMetrics?.branchSales || []).map((b) => [b.branchId, b]));
+    const rows = targetBranches.map((b) => {
       const s = salesByBranch.find((x) => x.branchId === b.id);
+      const ps = pmBranchMap.get(b.id);
       const invCount = inventory.filter((i) => i.branchId === b.id).reduce((acc, i) => acc + Number(i.quantity || 0), 0);
       const staffCount = staff.filter((m) => m.branchId === b.id).length;
+      const salesText = knowledge.periodMetrics
+        ? `${ps ? ps.revenue : 0} (${formatPeriodLabel(knowledge.periodMetrics, ar)}) / إجمالي ${s ? s.totalAmount : 0}`
+        : `${s ? `${s.totalAmount} (${s.orderCount} ${ar ? 'طلب' : 'orders'})` : '0'}`;
       return ar
-        ? `• ${b.name} (${b.code}): مبيعات ${s ? `${s.totalAmount} (${s.orderCount} طلب)` : '0'} | مخزون ${invCount} قطعة | طاقم ${staffCount} | المدير: ${b.managerName || 'غير معين'}`
-        : `• ${b.name} (${b.code}): Sales ${s ? `${s.totalAmount} (${s.orderCount} orders)` : '0'} | Stock ${invCount} units | Staff ${staffCount} | Manager: ${b.managerName || 'Unassigned'}`;
+        ? `• ${b.name} (${b.code}) [${b.status}]: مبيعات ${salesText} | مخزون ${invCount} قطعة | طاقم ${staffCount} | المدير: ${b.managerName || 'غير معين'}`
+        : `• ${b.name} (${b.code}) [${b.status}]: Sales ${salesText} | Stock ${invCount} units | Staff ${staffCount} | Manager: ${b.managerName || 'Unassigned'}`;
     });
     return {
       answer: ar
-        ? `مقارنة شاملة بين الفروع (${branches.length}):\n${rows.join('\n')}`
-        : `Branch Comparison (${branches.length} branches):\n${rows.join('\n')}`,
-      citations: branches.map((b) => b.code)
+        ? `مقارنة الفروع (${targetBranches.length}):\n${rows.join('\n')}`
+        : `Branch Comparison (${targetBranches.length} branches):\n${rows.join('\n')}`,
+      citations: targetBranches.map((b) => b.code)
     };
   }
 
-  // 0a-1. Best / Peak / Worst Day from Timeseries
-  if (
-    (q.includes('يوم') || q.includes('day') || q.includes('peak')) &&
-    (q.includes('افضل') ||
-      q.includes('أفضل') ||
-      q.includes('احسن') ||
-      q.includes('أحسن') ||
-      q.includes('اعلى') ||
-      q.includes('أعلى') ||
-      q.includes('اكبر') ||
-      q.includes('أكبر') ||
-      q.includes('اسوأ') ||
-      q.includes('أسوأ') ||
-      q.includes('اقل') ||
-      q.includes('أقل') ||
-      q.includes('best') ||
-      q.includes('top') ||
-      q.includes('peak') ||
-      q.includes('highest') ||
-      q.includes('worst') ||
-      q.includes('lowest'))
-  ) {
-    if (timeseries.length > 0) {
-      const sorted = [...timeseries].sort((a, b) => Number(b.totalAmount || 0) - Number(a.totalAmount || 0));
-      const best = sorted[0];
-      const worst = sorted[sorted.length - 1];
-      return {
-        answer: ar
-          ? `أفضل يوم من حيث القيمة/المبيعات في البيانات المسجلة هو ${best.date} بإجمالي ${Number(best.totalAmount).toLocaleString()} (${best.totalQuantity} وحدة من ${best.recordCount} سجل).\n• أقل يوم مسجل: ${worst.date} بإجمالي ${Number(worst.totalAmount).toLocaleString()}.`
-          : `Best day by value/sales is ${best.date} with ${Number(best.totalAmount).toLocaleString()} (${best.totalQuantity} units across ${best.recordCount} records).\n• Lowest day: ${worst.date} with ${Number(worst.totalAmount).toLocaleString()}.`,
-        citations: [`bestDay:${best.date}=${best.totalAmount}`, `days=${timeseries.length}`]
-      };
-    }
-  }
-
-  // 0a-2. Branch Count & Directory ("عندنا كام فرع", "عدد فروعنا", "how many branches")
-  const asksCountOrList =
-    q.includes('كام') ||
-    q.includes('كم') ||
-    q.includes('عدد') ||
-    q.includes('ايه هى') ||
-    q.includes('ايه هي') ||
-    q.includes('ما هي') ||
-    q.includes('how many') ||
-    q.includes('count') ||
-    q.includes('list');
-  const asksSalesMetric =
-    q.includes('مبيع') ||
-    q.includes('ايراد') ||
-    q.includes('إيراد') ||
-    q.includes('ربح') ||
-    q.includes('ارباح') ||
-    q.includes('أرباح') ||
-    q.includes('sales') ||
-    q.includes('revenue') ||
-    q.includes('profit') ||
-    q.includes('اعلى') ||
-    q.includes('أعلى') ||
-    q.includes('highest');
-
-  if ((q.includes('فرع') || q.includes('فروع') || q.includes('branch')) && asksCountOrList && !asksSalesMetric) {
-    const listText = branches
-      .map(
-        (b, i) =>
-          `${i + 1}. ${b.name} (${b.code}) — ${b.city || (ar ? 'غير محدد' : 'N/A')} [${b.status}] • ${ar ? 'المدير:' : 'Manager:'} ${b.managerName || b.managerEmail || (ar ? 'غير معين' : 'Unassigned')}`
-      )
-      .join('\n');
+  // 3. Branch transfers
+  if (topIntent === 'transfers') {
+    const pending = transfers.filter((t) => t.status === 'PENDING');
+    const completed = transfers.filter((t) => t.status === 'COMPLETED');
+    const lines = transfers.slice(0, 5).map((t) =>
+      ar
+        ? `• ${t.productName} (${t.quantity} وحدة): من ${t.fromBranchName} ← إلى ${t.toBranchName} [${t.status}]`
+        : `• ${t.productName} (${t.quantity} units): ${t.fromBranchName} → ${t.toBranchName} [${t.status}]`
+    );
     return {
       answer: ar
-        ? `عدد الفروع المسجلة حالياً هو ${branches.length} فروع:\n${listText}`
-        : `You currently have ${branches.length} registered branches:\n${listText}`,
-      citations: [`branches=${branches.length}`, ...branches.map((b) => b.code)]
+        ? `تحويلات المخزون بين الفروع: إجمالي ${transfers.length} تحويل (${completed.length} مكتمل، ${pending.length} قيد الانتظار).\n${lines.join('\n') || 'لا توجد تحويلات مسجلة بعد.'}`
+        : `Branch Stock Transfers: ${transfers.length} total (${completed.length} completed, ${pending.length} pending).\n${lines.join('\n') || 'No transfers recorded yet.'}`,
+      citations: [`transfers=${transfers.length}`, `pending=${pending.length}`]
     };
   }
 
-  // 0a-3. Staff Count & Today's Biometric Presence ("كم عدد الموظفين الموجودين النهارده")
-  if (
-    (q.includes('موظف') || q.includes('فريق') || q.includes('طاقم') || q.includes('staff') || q.includes('employee')) &&
-    (asksCountOrList || q.includes('النهارده') || q.includes('النهاردة') || q.includes('اليوم') || q.includes('today') || q.includes('حاضر') || q.includes('موجود'))
-  ) {
+  // 4. Staff & Biometric Attendance (branch-scoped if a branch is mentioned!)
+  if (topIntent === 'branch_staff') {
+    const targetBranch = mentionedBranches.length === 1 ? mentionedBranches[0] : null;
+    const scopedStaff = targetBranch ? staff.filter((m) => m.branchId === targetBranch.id) : staff;
+    const scopedAttendance = targetBranch ? attendance.filter((a) => a.branchId === targetBranch.id) : attendance;
     const todayStr = new Date().toISOString().slice(0, 10);
-    const todayPunches = attendance.filter((a) => String(a.recordedAt || '').slice(0, 10) === todayStr);
+    const todayPunches = scopedAttendance.filter((a) => String(a.recordedAt || '').slice(0, 10) === todayStr);
     const todayCheckIns = todayPunches.filter((a) => a.eventType === 'CHECK_IN');
-    const staffLines = staff
+
+    const staffLines = scopedStaff
       .map((m) => {
         const name = [m.firstName, m.lastName].filter(Boolean).join(' ') || m.email;
         return `• ${name} (${m.roleSlug}) — ${m.branchName ? `${m.branchName} (${m.branchCode})` : ar ? 'الإدارة العامة' : 'HQ'}`;
       })
       .join('\n');
-    const attLines = (todayPunches.length > 0 ? todayPunches : attendance.slice(0, 5))
+    const attLines = (todayPunches.length > 0 ? todayPunches : scopedAttendance.slice(0, 5))
       .map((a) => `• ${a.employeeName} [${a.eventType}] @ ${a.branchName || 'HQ'} (${a.deviceUserId || 'FP'})`)
       .join('\n');
+
+    if (targetBranch) {
+      return {
+        answer: ar
+          ? `طاقم فرع "${targetBranch.name}" (${targetBranch.code}): ${scopedStaff.length} موظف/عضو (المدير: ${targetBranch.managerName || 'غير معين'}):\n${staffLines || 'لا يوجد موظفون معينون لهذا الفرع حالياً'}\n\nحضور البصمة للفرع اليوم (${todayStr}): ${todayCheckIns.length} تسجيل حضور (إجمالي الحركات: ${scopedAttendance.length}):\n${attLines || 'لا توجد بصمات مسجلة لهذا الفرع'}`
+          : `Staff at "${targetBranch.name}" (${targetBranch.code}): ${scopedStaff.length} members (Manager: ${targetBranch.managerName || 'Unassigned'}):\n${staffLines || 'No staff assigned to this branch yet'}\n\nBiometric attendance today (${todayStr}): ${todayCheckIns.length} check-ins (total punches: ${scopedAttendance.length}):\n${attLines || 'No punches recorded for this branch'}`,
+        citations: [`branch:${targetBranch.code}`, `staff=${scopedStaff.length}`, `attendance=${scopedAttendance.length}`]
+      };
+    }
 
     return {
       answer: ar
@@ -542,22 +841,203 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
     };
   }
 
-  // 0. Specific Branch Query (explicit or follow-up from conversation history)
-  const mentionedBranch = findMentionedBranch(question, branches) || resolveBranchFromHistory(question, recentChat, branches);
-  if (mentionedBranch) {
-    const brStaff = staff.filter((m) => m.branchId === mentionedBranch.id);
-    const brAttendance = attendance.filter((a) => a.branchId === mentionedBranch.id);
-    const brSales = salesByBranch.find((s) => s.branchId === mentionedBranch.id);
-    const brInventory = inventory.filter((i) => i.branchId === mentionedBranch.id);
-    const brLowStock = brInventory.filter((i) => Number(i.quantity || 0) <= Number(i.reorderLevel || 0));
-    const totalUnits = brInventory.reduce((acc, i) => acc + Number(i.quantity || 0), 0);
+  // 5. Branch Count & Directory (supports active/inactive filter)
+  if (topIntent === 'branch_count') {
+    const filtered = asksActiveOnly
+      ? branches.filter((b) => b.status === 'ACTIVE')
+      : asksInactiveOnly
+        ? branches.filter((b) => b.status !== 'ACTIVE')
+        : branches;
+
+    const listText = filtered
+      .map(
+        (b, i) =>
+          `${i + 1}. ${b.name} (${b.code}) — ${b.city || (ar ? 'غير محدد' : 'N/A')} [${b.status}] • ${ar ? 'المدير:' : 'Manager:'} ${b.managerName || b.managerEmail || (ar ? 'غير معين' : 'Unassigned')}`
+      )
+      .join('\n');
+
+    const qualifierAr = asksActiveOnly ? 'النشطة ' : asksInactiveOnly ? 'غير النشطة ' : '';
+    const qualifierEn = asksActiveOnly ? 'active ' : asksInactiveOnly ? 'inactive ' : '';
 
     return {
       answer: ar
-        ? `تقرير فرع "${mentionedBranch.name}" (${mentionedBranch.code}) — ${mentionedBranch.city || ''} [${mentionedBranch.status}]:\n• المدير المسؤول: ${mentionedBranch.managerName || mentionedBranch.managerEmail || 'لم يُعيّن بعد'}${mentionedBranch.phone ? ` (${mentionedBranch.phone})` : ''}\n• طاقم الفرع: ${brStaff.length} موظف | حركات البصمة: ${brAttendance.length}\n• المبيعات: ${brSales ? `${brSales.totalAmount} من ${brSales.orderCount} طلب` : '0 (لا توجد مبيعات مسجلة بعد)'}\n• المخزون: ${brInventory.length} أصناف (${totalUnits} قطعة) | تنبيهات النواقص: ${brLowStock.length}`
-        : `Branch Report — "${mentionedBranch.name}" (${mentionedBranch.code}) [${mentionedBranch.status}]:\n• Manager: ${mentionedBranch.managerName || mentionedBranch.managerEmail || 'Unassigned'}${mentionedBranch.phone ? ` (${mentionedBranch.phone})` : ''}\n• Staff: ${brStaff.length} assigned | Biometric punches: ${brAttendance.length}\n• Sales: ${brSales ? `${brSales.totalAmount} across ${brSales.orderCount} orders` : '0 orders recorded'}\n• Inventory: ${brInventory.length} SKUs (${totalUnits} units) | Low-stock alerts: ${brLowStock.length}`,
+        ? `عدد الفروع ${qualifierAr}حالياً هو ${filtered.length}${asksActiveOnly || asksInactiveOnly ? ` (من أصل ${branches.length} إجمالاً)` : ''}:\n${listText || 'لا يوجد'}`
+        : `You currently have ${filtered.length} ${qualifierEn}branches${asksActiveOnly || asksInactiveOnly ? ` (out of ${branches.length} total)` : ''}:\n${listText || 'None'}`,
+      citations: [`branches=${filtered.length}`, `totalBranches=${branches.length}`, ...filtered.map((b) => b.code)]
+    };
+  }
+
+  // 6. Unknown branch explicitly named
+  if (topIntent === 'unknown_branch') {
+    const registeredList = branches.map((b) => `${b.name} (${b.code})`).join(ar ? '، ' : ', ');
+    return {
+      answer: ar
+        ? `لا يوجد فرع مسجل باسم "${unknownBranch}" في مساحة العمل الحالية.\nالفروع المسجلة حالياً (${branches.length}): ${registeredList || 'لا يوجد'}.`
+        : `There is no registered branch matching "${unknownBranch}" in this workspace.\nRegistered branches (${branches.length}): ${registeredList || 'None'}.`,
+      citations: [`unknownBranch:${unknownBranch}`, `branches=${branches.length}`]
+    };
+  }
+
+  // 7. Product Catalog & SKU / Price Lookup
+  if (topIntent === 'product_catalog') {
+    if (mentionedProduct) {
+      const pInv = inventory.filter((i) => i.productId === mentionedProduct.id || i.sku === mentionedProduct.sku);
+      const totalStock = pInv.reduce((acc, i) => acc + Number(i.quantity || 0), 0);
+      const invLines = pInv.map((i) => `${i.branchName}: ${i.quantity} (حد إعادة الطلب: ${i.reorderLevel})`).join(ar ? '، ' : ', ');
+      const pSales = salesOrders.filter((s) => s.productId === mentionedProduct.id || s.sku === mentionedProduct.sku);
+      const pSalesAmt = pSales.reduce((acc, s) => acc + Number(s.totalAmount || 0), 0);
+
+      return {
+        answer: ar
+          ? `تفاصيل المنتج "${mentionedProduct.name}" (${mentionedProduct.sku}):\n• سعر الوحدة: ${mentionedProduct.unitPrice}\n• المخزون الإجمالي عبر الفروع: ${totalStock} قطعة${invLines ? ` (${invLines})` : ''}\n• المبيعات المسجلة: ${pSalesAmt} من ${pSales.length} طلب`
+          : `Product Details — "${mentionedProduct.name}" (${mentionedProduct.sku}):\n• Unit Price: ${mentionedProduct.unitPrice}\n• Total Stock across branches: ${totalStock} units${invLines ? ` (${invLines})` : ''}\n• Recorded Sales: ${pSalesAmt} across ${pSales.length} orders`,
+        citations: [`sku:${mentionedProduct.sku}`, `price=${mentionedProduct.unitPrice}`, `stock=${totalStock}`]
+      };
+    }
+
+    if (products.length === 0) {
+      return {
+        answer: ar ? 'لا توجد منتجات مسجلة في الكتالوج حالياً.' : 'There are currently no products in the catalog.',
+        citations: ['products=0']
+      };
+    }
+
+    const lines = products.map((p, i) => {
+      const stock = inventory
+        .filter((inv) => inv.productId === p.id || inv.sku === p.sku)
+        .reduce((acc, inv) => acc + Number(inv.quantity || 0), 0);
+      return ar
+        ? `${i + 1}. ${p.name} (${p.sku}) — السعر: ${p.unitPrice} | المخزون: ${stock} قطعة`
+        : `${i + 1}. ${p.name} (${p.sku}) — Price: ${p.unitPrice} | Stock: ${stock} units`;
+    });
+
+    return {
+      answer: ar
+        ? `كتالوج المنتجات المسجلة (${products.length}):\n${lines.join('\n')}`
+        : `Registered Product Catalog (${products.length} products):\n${lines.join('\n')}`,
+      citations: [`products=${products.length}`]
+    };
+  }
+
+  // 8. Low-stock / inventory (branch-scoped if a branch is mentioned)
+  if (topIntent === 'low_stock') {
+    const targetBranch = mentionedBranches.length === 1 ? mentionedBranches[0] : null;
+    const scopedLowStock = targetBranch
+      ? lowStockItems.filter((item) => item.branchId === targetBranch.id || item.branchName === targetBranch.name)
+      : lowStockItems;
+    const scopedInv = targetBranch ? inventory.filter((i) => i.branchId === targetBranch.id) : inventory;
+
+    if (scopedLowStock.length > 0) {
+      const itemsText = ar
+        ? scopedLowStock
+            .map(
+              (item) =>
+                `${item.productName} في فرع "${item.branchName}" (الكمية: ${item.quantity}، حد إعادة الطلب: ${item.reorderLevel})`
+            )
+            .join('، ')
+        : scopedLowStock
+            .map(
+              (item) =>
+                `${item.productName} at "${item.branchName}" (qty: ${item.quantity}, reorder level: ${item.reorderLevel})`
+            )
+            .join(', ');
+      return {
+        answer: ar
+          ? `الأصناف منخفضة المخزون${targetBranch ? ` في فرع "${targetBranch.name}"` : ''} (${scopedLowStock.length}): ${itemsText}.`
+          : `Low-stock items${targetBranch ? ` at "${targetBranch.name}"` : ''} (${scopedLowStock.length}): ${itemsText}.`,
+        citations: scopedLowStock.map(
+          (item) => `lowStock:${item.branchName}:${item.sku}=${item.quantity}/${item.reorderLevel}`
+        )
+      };
+    }
+
+    if (scopedInv.length > 0 && hasAny(qCtx, ['مخزون', 'جرد', 'inventory', 'stock'])) {
+      const totalUnits = scopedInv.reduce((acc, i) => acc + Number(i.quantity || 0), 0);
+      return {
+        answer: ar
+          ? `لا توجد نواقص مخزون حرجة${targetBranch ? ` في فرع "${targetBranch.name}"` : ''}. إجمالي المخزون الحالي: ${scopedInv.length} سجل مخزون (${totalUnits} قطعة).`
+          : `No low-stock alerts${targetBranch ? ` at "${targetBranch.name}"` : ''}. Current inventory: ${scopedInv.length} records (${totalUnits} units).`,
+        citations: [`inventory=${scopedInv.length}`, `units=${totalUnits}`]
+      };
+    }
+
+    return {
+      answer: ar
+        ? 'لا توجد أصناف منخفضة المخزون حالياً في الفروع.'
+        : 'There are currently no low-stock items across branches.',
+      citations: ['commerce.lowStockItems = 0']
+    };
+  }
+
+  // 9. Sales Orders Count
+  if (topIntent === 'orders_count') {
+    const branchBreakdown = salesByBranch
+      .map((b) => `${b.branchName}: ${b.orderCount} (${b.totalAmount})`)
+      .join(ar ? '، ' : ', ');
+    const recentLines = salesOrders
+      .slice(0, 4)
+      .map((o) => `• ${o.productName} × ${o.quantity} = ${o.totalAmount} (${o.branchName})`)
+      .join('\n');
+
+    return {
+      answer: ar
+        ? `إجمالي طلبات البيع المسجلة: ${salesOrdersCount} طلب بقيمة إجمالية ${liveSalesAmount}.${branchBreakdown ? `\n• توزيع الفروع: ${branchBreakdown}.` : ''}${recentLines ? `\nأحدث الطلبات:\n${recentLines}` : ''}`
+        : `Total recorded sales orders: ${salesOrdersCount} orders totaling ${liveSalesAmount}.${branchBreakdown ? `\n• By branch: ${branchBreakdown}.` : ''}${recentLines ? `\nRecent orders:\n${recentLines}` : ''}`,
+      citations: [`orders=${salesOrdersCount}`, `liveSales=${liveSalesAmount}`]
+    };
+  }
+
+  // 10. Best / Peak / Worst Day from Timeseries
+  if (topIntent === 'timeseries_day' && timeseries.length > 0) {
+    const sorted = [...timeseries].sort((a, b) => Number(b.totalAmount || 0) - Number(a.totalAmount || 0));
+    const best = sorted[0];
+    const worst = sorted[sorted.length - 1];
+
+    if (asksWorstSpecifically) {
+      return {
+        answer: ar
+          ? `أسوأ (أقل) يوم من حيث القيمة/المبيعات في البيانات المسجلة هو ${worst.date} بإجمالي ${Number(worst.totalAmount).toLocaleString()} (${worst.totalQuantity} وحدة من ${worst.recordCount} سجل).\n• للمقارنة، أعلى يوم مسجل: ${best.date} بإجمالي ${Number(best.totalAmount).toLocaleString()}.`
+          : `Worst (lowest) day by value/sales is ${worst.date} with ${Number(worst.totalAmount).toLocaleString()} (${worst.totalQuantity} units across ${worst.recordCount} records).\n• For comparison, best day: ${best.date} with ${Number(best.totalAmount).toLocaleString()}.`,
+        citations: [`worstDay:${worst.date}=${worst.totalAmount}`, `bestDay:${best.date}=${best.totalAmount}`, `days=${timeseries.length}`]
+      };
+    }
+
+    return {
+      answer: ar
+        ? `أفضل يوم من حيث القيمة/المبيعات في البيانات المسجلة هو ${best.date} بإجمالي ${Number(best.totalAmount).toLocaleString()} (${best.totalQuantity} وحدة من ${best.recordCount} سجل).\n• أقل يوم مسجل: ${worst.date} بإجمالي ${Number(worst.totalAmount).toLocaleString()}.`
+        : `Best day by value/sales is ${best.date} with ${Number(best.totalAmount).toLocaleString()} (${best.totalQuantity} units across ${best.recordCount} records).\n• Lowest day: ${worst.date} with ${Number(worst.totalAmount).toLocaleString()}.`,
+      citations: [`bestDay:${best.date}=${best.totalAmount}`, `days=${timeseries.length}`]
+    };
+  }
+
+  // 11. Specific Branch Query (supports combined branch + timeRange!)
+  if (topIntent === 'branch_detail' && mentionedBranches.length === 1) {
+    const br = mentionedBranches[0];
+    const brStaff = staff.filter((m) => m.branchId === br.id);
+    const brAttendance = attendance.filter((a) => a.branchId === br.id);
+    const brSales = salesByBranch.find((s) => s.branchId === br.id);
+    const brInventory = inventory.filter((i) => i.branchId === br.id);
+    const brLowStock = brInventory.filter((i) => Number(i.quantity || 0) <= Number(i.reorderLevel || 0));
+    const totalUnits = brInventory.reduce((acc, i) => acc + Number(i.quantity || 0), 0);
+
+    if (knowledge.periodMetrics) {
+      const pm = knowledge.periodMetrics;
+      const pmBr = (pm.branchSales || []).find((b) => b.branchId === br.id);
+      const label = formatPeriodLabel(pm, ar);
+      return {
+        answer: ar
+          ? `مبيعات وأداء فرع "${br.name}" (${br.code}) خلال (${label}):\n• مبيعات الفترة: ${pmBr ? `${pmBr.revenue} (${pmBr.orders} طلب)` : '0 (لا توجد طلبات مسجلة في هذه الفترة)'}\n• إجمالي مبيعات الفرع الكلية: ${brSales ? `${brSales.totalAmount} (${brSales.orderCount} طلب)` : '0'}\n• المخزون الحالي: ${brInventory.length} أصناف (${totalUnits} قطعة) | تنبيهات النواقص: ${brLowStock.length}`
+          : `Sales & Performance for "${br.name}" (${br.code}) during (${label}):\n• Period Sales: ${pmBr ? `${pmBr.revenue} (${pmBr.orders} orders)` : '0 (no orders in this period)'}\n• All-time Branch Sales: ${brSales ? `${brSales.totalAmount} (${brSales.orderCount} orders)` : '0'}\n• Current Inventory: ${brInventory.length} SKUs (${totalUnits} units) | Low-stock alerts: ${brLowStock.length}`,
+        citations: [`branch:${br.code}`, `period:${pm.labelEn}`, `periodSales=${pmBr?.revenue ?? 0}`]
+      };
+    }
+
+    return {
+      answer: ar
+        ? `تقرير فرع "${br.name}" (${br.code}) — ${br.city || ''} [${br.status}]:\n• المدير المسؤول: ${br.managerName || br.managerEmail || 'لم يُعيّن بعد'}${br.phone ? ` (${br.phone})` : ''}\n• طاقم الفرع: ${brStaff.length} موظف | حركات البصمة: ${brAttendance.length}\n• المبيعات: ${brSales ? `${brSales.totalAmount} من ${brSales.orderCount} طلب` : '0 (لا توجد مبيعات مسجلة بعد)'}\n• المخزون: ${brInventory.length} أصناف (${totalUnits} قطعة) | تنبيهات النواقص: ${brLowStock.length}`
+        : `Branch Report — "${br.name}" (${br.code}) [${br.status}]:\n• Manager: ${br.managerName || br.managerEmail || 'Unassigned'}${br.phone ? ` (${br.phone})` : ''}\n• Staff: ${brStaff.length} assigned | Biometric punches: ${brAttendance.length}\n• Sales: ${brSales ? `${brSales.totalAmount} across ${brSales.orderCount} orders` : '0 orders recorded'}\n• Inventory: ${brInventory.length} SKUs (${totalUnits} units) | Low-stock alerts: ${brLowStock.length}`,
       citations: [
-        `branch:${mentionedBranch.code}`,
+        `branch:${br.code}`,
         `staff=${brStaff.length}`,
         `sales=${brSales?.totalAmount ?? 0}`,
         `skus=${brInventory.length}`
@@ -565,10 +1045,10 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
     };
   }
 
-  // 0b. Time-Range / Profit / Revenue Query (e.g. "أرباح النصف الأول من السنة", "H1", "Q1")
-  if (knowledge.periodMetrics) {
+  // 12. Time-Range / Profit / Revenue Query
+  if (topIntent === 'time_range_sales' && knowledge.periodMetrics) {
     const pm = knowledge.periodMetrics;
-    const label = ar ? pm.labelAr : pm.labelEn;
+    const label = formatPeriodLabel(pm, ar);
     const totalRevenue = Number(pm.liveRevenue || 0) + Number(pm.sheetRevenue || 0);
     const decisions = buildPerformanceDecisions(knowledge, ar).join('\n');
 
@@ -585,125 +1065,55 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
     };
   }
 
-  // 0c. Explicit Performance Analysis & Decision Making
-  if (
-    q.includes('تحليل') ||
-    q.includes('اداء') ||
-    q.includes('أداء') ||
-    q.includes('قرار') ||
-    q.includes('توصي') ||
-    q.includes('نصيح') ||
-    q.includes('نعمل ايه') ||
-    q.includes('رايك') ||
-    q.includes('رأيك') ||
-    q.includes('analy') ||
-    q.includes('decision') ||
-    q.includes('recommend') ||
-    q.includes('advice') ||
-    q.includes('action')
-  ) {
-    const decisions = buildPerformanceDecisions(knowledge, ar).join('\n');
-    return {
-      answer: ar
-        ? `تحليل الأداء التنفيذي والقرارات المقترحة:\n• الفروع: ${branches.length} | الموظفون: ${staff.length} | البصمة: ${attendance.length}\n• المبيعات الحية: ${liveSalesAmount} (${salesOrdersCount} طلب) | سجلات الشيتات: ${overview.totalRecords}\n\nالقرارات المناسبة الآن:\n${decisions}`
-        : `Executive Performance Analysis & Decisions:\n• Branches: ${branches.length} | Staff: ${staff.length} | Attendance punches: ${attendance.length}\n• Live Sales: ${liveSalesAmount} (${salesOrdersCount} orders) | Sheet records: ${overview.totalRecords}\n\nRecommended Actions:\n${decisions}`,
-      citations: [`branches=${branches.length}`, `liveSales=${liveSalesAmount}`, `lowStock=${lowStockItems.length}`]
-    };
-  }
+  // 13. Sheet/PDF Search & Aggregation
+  if (topIntent === 'sheet_search_agg') {
+    const matchedCategory = (knowledge.allCategories || topCategories).find((c) =>
+      searchTerms.some((t) => normalizeText(c.category || '').includes(t))
+    );
 
-  // 1. Business Identity, Activity, Purpose & Customers
-  if (
-    q.includes('شغال') ||
-    q.includes('نشاط') ||
-    q.includes('بيبيع') ||
-    q.includes('عملاء') ||
-    q.includes('العملاء') ||
-    q.includes('زبون') ||
-    q.includes('زباين') ||
-    q.includes('مجال') ||
-    q.includes('هدف') ||
-    q.includes('business') ||
-    q.includes('customer') ||
-    q.includes('client') ||
-    q.includes('what do we') ||
-    q.includes('who are') ||
-    q.includes('purpose')
-  ) {
-    const productNames = products.slice(0, 6).map((p) => `${p.name} (${p.sku})`).join(ar ? '، ' : ', ');
-    const catNames = (topCategories || []).slice(0, 4).map((c) => c.category).join(ar ? '، ' : ', ');
-    const custNames = customers.slice(0, 5).map((c) => c.name).join(ar ? '، ' : ', ');
-    const notes = (profile.learnedNotes || []).slice(-3).map((n) => n.note).join(' | ');
-
-    if (ar) {
-      const parts = [];
+    const parts = [];
+    if (matchedCategory) {
       parts.push(
-        `طبيعة نشاط المكان: ${profile.businessType || 'نشاط تجاري متعدد الفروع'}${
-          profile.productsServices ? ` — يعمل في: ${profile.productsServices}` : ''
-        }.`
+        ar
+          ? `• إجمالي تصنيف "${matchedCategory.category}" في سجلات الشيتات المستوردة: ${Number(matchedCategory.totalAmount || 0).toLocaleString()} (${matchedCategory.recordCount ?? 0} سجل، كمية ${matchedCategory.totalQuantity ?? 0}).`
+          : `• Aggregated total for "${matchedCategory.category}" across imported sheet records: ${Number(matchedCategory.totalAmount || 0).toLocaleString()} (${matchedCategory.recordCount ?? 0} records, qty ${matchedCategory.totalQuantity ?? 0}).`
       );
-      if (profile.targetCustomers || custNames) {
-        parts.push(
-          `العملاء المستهدفون/المسجلون: ${profile.targetCustomers || custNames}${
-            profile.targetCustomers && custNames ? ` (ومن الشيتات: ${custNames})` : ''
-          }.`
-        );
+    }
+
+    if (fileMatches.length > 0) {
+      for (const m of fileMatches) {
+        const aggNote =
+          m.matchedRowCount > 0 && m.numericSum > 0
+            ? ar
+              ? ` (مجموع الصفوف الظاهرة: ${m.numericSum.toLocaleString()} عبر ${m.matchedRowCount} صف)`
+              : ` (sample rows sum: ${m.numericSum.toLocaleString()} across ${m.matchedRowCount} rows)`
+            : '';
+        parts.push(`• ${m.fileName}${aggNote}:\n  ${m.excerpts.join('\n  ')}`);
       }
-      if (profile.businessGoals) {
-        parts.push(`الهدف التشغيلي: ${profile.businessGoals}.`);
-      }
-      if (productNames) {
-        parts.push(`المنتجات المسجلة (${products.length}): ${productNames}.`);
-      }
-      if (catNames) {
-        parts.push(`أبرز التصنيفات من الشيتات: ${catNames}.`);
-      }
-      if (notes) {
-        parts.push(`ملاحظات محفوظة من الشات: ${notes}.`);
-      }
+    }
+
+    if (parts.length > 0) {
       return {
-        answer: parts.join('\n'),
+        answer: ar
+          ? `نتائج البحث والتحليل داخل الملفات والشيتات:\n${parts.join('\n')}`
+          : `Search & aggregation results from your uploaded files/sheets:\n${parts.join('\n')}`,
         citations: [
-          `profile:${profile.businessType || 'auto'}`,
-          `products=${products.length}`,
-          `customers=${customers.length}`
+          ...(matchedCategory ? [`category:${matchedCategory.category}=${matchedCategory.totalAmount}`] : []),
+          ...fileMatches.map((m) => `fileMatch:${m.fileName}`)
         ]
       };
     }
 
-    const parts = [
-      `Business Profile: ${profile.businessType || 'Multi-branch retail & operations'}${
-        profile.productsServices ? ` — ${profile.productsServices}` : ''
-      }.`,
-      profile.targetCustomers || custNames
-        ? `Customers: ${profile.targetCustomers || custNames}${
-            profile.targetCustomers && custNames ? ` (from sheets: ${custNames})` : ''
-          }.`
-        : null,
-      profile.businessGoals ? `Goals: ${profile.businessGoals}.` : null,
-      productNames ? `Catalog (${products.length} products): ${productNames}.` : null,
-      catNames ? `Top sheet categories: ${catNames}.` : null,
-      notes ? `Learned from chat: ${notes}.` : null
-    ].filter(Boolean);
-
     return {
-      answer: parts.join('\n'),
-      citations: [`profile:${profile.businessType || 'auto'}`, `products=${products.length}`]
+      answer: ar
+        ? `لم أجد نتائج مطابقة لكلمات البحث (${searchTerms.join('، ')}) داخل الملفات المفهرسة حالياً.`
+        : `No matching entries were found for (${searchTerms.join(', ')}) inside your parsed files.`,
+      citations: [`searchTerms=${searchTerms.join(',')}`]
     };
   }
 
-  // 2. Uploaded PDFs, Sheets & Files (Data Vault)
-  if (
-    q.includes('شيت') ||
-    q.includes('ملف') ||
-    q.includes('اكسل') ||
-    q.includes('إكسل') ||
-    q.includes('pdf') ||
-    q.includes('بي دي اف') ||
-    q.includes('sheet') ||
-    q.includes('excel') ||
-    q.includes('csv') ||
-    q.includes('file')
-  ) {
+  // 14. Uploaded PDFs, Sheets & Files List
+  if (topIntent === 'sheet_list') {
     if (sheets.length === 0) {
       return {
         answer: ar
@@ -713,7 +1123,20 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
       };
     }
 
-    const details = sheets
+    const asksPdfSpecifically = hasAny(qCtx, ['pdf', 'بي دي اف']);
+    const pdfs = sheets.filter((s) => s.kind === 'pdf' || String(s.fileName || '').toLowerCase().endsWith('.pdf'));
+
+    if (asksPdfSpecifically && pdfs.length === 0) {
+      return {
+        answer: ar
+          ? `لا توجد ملفات PDF مرفوعة حالياً (0 PDF). الملفات المرفوعة المتاحة هي ${sheets.length} ملفات جداول/بيانات: ${sheets.map((s) => s.fileName).join('، ')}.`
+          : `There are currently 0 uploaded PDF files. Available files (${sheets.length}): ${sheets.map((s) => s.fileName).join(', ')}.`,
+        citations: ['pdfs=0', `files=${sheets.length}`]
+      };
+    }
+
+    const targetList = asksPdfSpecifically ? pdfs : sheets;
+    const details = targetList
       .map((s) => {
         if (s.kind === 'pdf') {
           const snippet = s.text ? s.text.slice(0, 220).replace(/\s+/g, ' ') : ar ? 'PDF بدون نص مستخرج' : 'Scanned/image PDF';
@@ -730,110 +1153,37 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
 
     return {
       answer: ar
-        ? `الملفات والشيتات والـ PDFs المرفوعة والمقروءة (${sheets.length}):\n${details}`
-        : `Uploaded & parsed sheets / PDFs (${sheets.length}):\n${details}`,
-      citations: sheets.map((s) => `file:${s.fileName}(rows=${s.totalRows ?? 0})`)
+        ? `الملفات والشيتات والـ PDFs المرفوعة والمقروءة (${targetList.length}):\n${details}`
+        : `Uploaded & parsed sheets / PDFs (${targetList.length}):\n${details}`,
+      citations: targetList.map((s) => `file:${s.fileName}(rows=${s.totalRows ?? 0})`)
     };
   }
 
-  // 3. Team, Branches & Biometric Attendance
-  if (
-    q.includes('بصم') ||
-    q.includes('حضور') ||
-    q.includes('انصراف') ||
-    q.includes('موظف') ||
-    q.includes('فريق') ||
-    q.includes('مدير') ||
-    q.includes('attendance') ||
-    q.includes('biometric') ||
-    q.includes('check') ||
-    q.includes('staff') ||
-    q.includes('team') ||
-    q.includes('manager')
-  ) {
-    const branchSummary = branches
-      .map(
-        (b) =>
-          `${b.name} (${b.code}): ${b.managerName || (ar ? 'بدون مدير' : 'Unassigned')}`
-      )
-      .join(ar ? '، ' : ', ');
-    const recentAttendance = attendance
-      .slice(0, 5)
-      .map((a) => `${a.employeeName} [${a.eventType}] @ ${a.branchName || 'HQ'}`)
-      .join(ar ? '، ' : ', ');
-
-    return {
-      answer: ar
-        ? `ملخص الفروع والطاقم (${branches.length} فروع، ${staff.length} أعضاء):\n• مدراء الفروع: ${branchSummary || 'لا يوجد'}.\n• أحدث حركات البصمة (${attendance.length}): ${recentAttendance || 'لا توجد حركات بصمة مسجلة بعد'}.`
-        : `Branches & Staff (${branches.length} branches, ${staff.length} members):\n• Managers: ${branchSummary || 'None'}.\n• Recent biometric punches (${attendance.length}): ${recentAttendance || 'None recorded yet'}.`,
-      citations: [`branches=${branches.length}`, `staff=${staff.length}`, `attendance=${attendance.length}`]
-    };
-  }
-
-  // 4. Low-stock / inventory
-  if (
-    q.includes('مخزون') ||
-    q.includes('ناقص') ||
-    q.includes('نواقص') ||
-    q.includes('بضاعة') ||
-    q.includes('بضاعه') ||
-    q.includes('جرد') ||
-    q.includes('شورتدج') ||
-    q.includes('قربت تخلص') ||
-    q.includes('خلص') ||
-    q.includes('low stock') ||
-    q.includes('shortage') ||
-    q.includes('inventory') ||
-    q.includes('reorder')
-  ) {
-    if (lowStockItems.length > 0) {
-      const itemsText = ar
-        ? lowStockItems
-            .map(
-              (item) =>
-                `${item.productName} في فرع "${item.branchName}" (الكمية: ${item.quantity}، حد إعادة الطلب: ${item.reorderLevel})`
-            )
-            .join('، ')
-        : lowStockItems
-            .map(
-              (item) =>
-                `${item.productName} at "${item.branchName}" (qty: ${item.quantity}, reorder level: ${item.reorderLevel})`
-            )
-            .join(', ');
+  // 15. Top Category by Revenue
+  if (topIntent === 'top_category') {
+    if (topCategories.length > 0) {
+      const top = topCategories[0];
+      const others = topCategories
+        .slice(1, 5)
+        .map((c) => `${c.category} (${c.totalAmount})`)
+        .join(ar ? '، ' : ', ');
       return {
         answer: ar
-          ? `الأصناف منخفضة المخزون (${lowStockItems.length}): ${itemsText}.`
-          : `Low-stock items (${lowStockItems.length}): ${itemsText}.`,
-        citations: lowStockItems.map(
-          (item) => `lowStock:${item.branchName}:${item.sku}=${item.quantity}/${item.reorderLevel}`
-        )
+          ? `أعلى تصنيف من حيث الإيرادات هو "${top.category}" بإجمالي ${top.totalAmount} (${top.recordCount ?? 0} سجل).${others ? `\n• باقي التصنيفات: ${others}.` : ''}`
+          : `Top category by revenue is "${top.category}" with ${top.totalAmount} (${top.recordCount ?? 0} records).${others ? `\n• Other categories: ${others}.` : ''}`,
+        citations: topCategories.slice(0, 4).map((c) => `category:${c.category}=${c.totalAmount}`)
       };
     }
-
     return {
       answer: ar
-        ? 'لا توجد أصناف منخفضة المخزون حالياً في الفروع.'
-        : 'There are currently no low-stock items across branches.',
-      citations: ['commerce.lowStockItems = 0']
+        ? 'لا توجد تصنيفات مسجلة في سجلات الشيتات المستوردة حالياً.'
+        : 'No categories are currently recorded in imported sheet data.',
+      citations: ['topCategories=0']
     };
   }
 
-  // 5. Branch sales / revenue
-  if (
-    q.includes('فرع') ||
-    q.includes('فروع') ||
-    q.includes('مبيعات') ||
-    q.includes('ايراد') ||
-    q.includes('إيراد') ||
-    q.includes('دخل') ||
-    q.includes('كاش') ||
-    q.includes('فلوس') ||
-    q.includes('branch') ||
-    q.includes('branches') ||
-    q.includes('sales') ||
-    q.includes('revenue') ||
-    q.includes('cash')
-  ) {
+  // 16. Branch sales / revenue
+  if (topIntent === 'branch_sales') {
     if (salesByBranch.length > 0) {
       const topBranch = salesByBranch[0];
       return {
@@ -845,21 +1195,71 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
     }
   }
 
-  // 5b. Full-text search inside uploaded PDFs, Excel, CSV, and TXT files
-  const fileMatches = searchUploadedFiles(question, sheets);
-  if (fileMatches.length > 0) {
-    const excerptLines = fileMatches
-      .map((m) => `• ${m.fileName}:\n  ${m.excerpts.join('\n  ')}`)
-      .join('\n');
+  // 17. Performance Analysis & Decision Making
+  const totalSheetAmount = byDomain.reduce((acc, d) => acc + Number(d.totalAmount || 0), 0);
+  if (topIntent === 'performance_analysis') {
+    const decisions = buildPerformanceDecisions(knowledge, ar).join('\n');
     return {
       answer: ar
-        ? `وجدت هذه المعلومات داخل الملفات/الشيتات المرفوعة:\n${excerptLines}`
-        : `Found matching details inside your uploaded files/sheets:\n${excerptLines}`,
-      citations: fileMatches.map((m) => `fileMatch:${m.fileName}`)
+        ? `تحليل الأداء التنفيذي والقرارات المقترحة:\n• الفروع: ${branches.length} | الموظفون: ${staff.length} | البصمة: ${attendance.length}\n• المبيعات الحية: ${liveSalesAmount} (${salesOrdersCount} طلب) | سجلات الشيتات: ${overview.totalRecords} (قيمة ${totalSheetAmount})\n\nالقرارات المناسبة الآن:\n${decisions}`
+        : `Executive Performance Analysis & Decisions:\n• Branches: ${branches.length} | Staff: ${staff.length} | Attendance punches: ${attendance.length}\n• Live Sales: ${liveSalesAmount} (${salesOrdersCount} orders) | Sheet records: ${overview.totalRecords} (value ${totalSheetAmount})\n\nRecommended Actions:\n${decisions}`,
+      citations: [`branches=${branches.length}`, `liveSales=${liveSalesAmount}`, `lowStock=${lowStockItems.length}`]
     };
   }
 
-  // 6. Default grounded executive copilot summary
+  // 18. Business Identity, Activity, Purpose & Customers (honest customer reporting!)
+  if (topIntent === 'business_identity') {
+    const productNames = products.slice(0, 6).map((p) => `${p.name} (${p.sku})`).join(ar ? '، ' : ', ');
+    const catNames = (topCategories || []).slice(0, 4).map((c) => c.category).join(ar ? '، ' : ', ');
+    const notes = (profile.learnedNotes || []).slice(-3).map((n) => n.note).join(' | ');
+    const asksCustomersOnly = hasAny(qCtx, ['عملاء', 'عملاونا', 'عملا', 'زبون', 'زباين', 'customer', 'customers', 'client', 'clients']);
+
+    if (ar) {
+      const parts = [];
+      if (!asksCustomersOnly || profile.businessType) {
+        parts.push(
+          `طبيعة نشاط المكان: ${profile.businessType || 'نشاط تجاري متعدد الفروع'}${
+            profile.productsServices ? ` — يعمل في: ${profile.productsServices}` : ''
+          }.`
+        );
+      }
+      if (profile.targetCustomers) {
+        parts.push(`العملاء المستهدفون (من ملف النشاط): ${profile.targetCustomers}.`);
+      } else if (asksCustomersOnly) {
+        parts.push('لا يوجد جدول عملاء (CRM) منفصل مسجل حالياً في قاعدة البيانات (0 عملاء مسجلين في سجل عملاء مستقل).');
+      }
+      if (profile.businessGoals) parts.push(`الهدف التشغيلي: ${profile.businessGoals}.`);
+      if (productNames) parts.push(`المنتجات المسجلة (${products.length}): ${productNames}.`);
+      if (catNames) parts.push(`تصنيفات المنتجات في الشيتات: ${catNames}.`);
+      if (notes) parts.push(`ملاحظات محفوظة من الشات: ${notes}.`);
+      return {
+        answer: parts.join('\n'),
+        citations: [`profile:${profile.businessType || 'auto'}`, `products=${products.length}`]
+      };
+    }
+
+    const parts = [
+      `Business Profile: ${profile.businessType || 'Multi-branch retail & operations'}${
+        profile.productsServices ? ` — ${profile.productsServices}` : ''
+      }.`,
+      profile.targetCustomers
+        ? `Target Customers (from profile): ${profile.targetCustomers}.`
+        : asksCustomersOnly
+          ? 'There is currently no separate CRM customers table in the workspace (0 individual customer records).'
+          : null,
+      profile.businessGoals ? `Goals: ${profile.businessGoals}.` : null,
+      productNames ? `Catalog (${products.length} products): ${productNames}.` : null,
+      catNames ? `Product categories in sheets: ${catNames}.` : null,
+      notes ? `Learned from chat: ${notes}.` : null
+    ].filter(Boolean);
+
+    return {
+      answer: parts.join('\n'),
+      citations: [`profile:${profile.businessType || 'auto'}`, `products=${products.length}`]
+    };
+  }
+
+  // 19. Default grounded executive copilot summary
   const topCat = topCategories[0];
   const domainSummary = byDomain
     .map((d) => `${d.domain}: ${d.recordCount} (${d.totalAmount})`)
@@ -867,8 +1267,8 @@ function buildDeterministicAnswer(question, knowledge, learnedNote = null) {
 
   return {
     answer: ar
-      ? `ملخص المساعد الذكي لمساحة العمل (${profile.businessType || 'إدارة العمليات'}):\n• الفروع: ${branches.length} | الفريق: ${staff.length} | بصمات الحضور: ${attendance.length}\n• الملفات والشيتات: ${overview.totalFiles} (${overview.totalRecords} سجل محلل)\n• المبيعات الحية: ${liveSalesAmount} من ${salesOrdersCount} طلب | تنبيهات النواقص: ${lowStockItems.length}${topCat ? `\n• أعلى تصنيف: "${topCat.category}" (${topCat.totalAmount})` : ''}`
-      : `Executive Workspace Summary (${profile.businessType || 'Operations'}):\n• Branches: ${branches.length} | Staff: ${staff.length} | Biometric punches: ${attendance.length}\n• Files & Sheets: ${overview.totalFiles} (${overview.totalRecords} analyzed records)\n• Live Sales: ${liveSalesAmount} across ${salesOrdersCount} orders | Low-stock alerts: ${lowStockItems.length}${topCat ? `\n• Top category: "${topCat.category}" (${topCat.totalAmount})` : ''}`,
+      ? `ملخص المساعد الذكي لمساحة العمل (${profile.businessType || 'إدارة العمليات'}):\n• الفروع: ${branches.length} | الفريق: ${staff.length} | بصمات الحضور: ${attendance.length}\n• الملفات والشيتات: ${overview.totalFiles} (${overview.totalRecords} سجل محلل بإجمالي قيمة ${totalSheetAmount})\n• المبيعات الحية: ${liveSalesAmount} من ${salesOrdersCount} طلب | تنبيهات النواقص: ${lowStockItems.length}${topCat ? `\n• أعلى تصنيف: "${topCat.category}" (${topCat.totalAmount})` : ''}`
+      : `Executive Workspace Summary (${profile.businessType || 'Operations'}):\n• Branches: ${branches.length} | Staff: ${staff.length} | Biometric punches: ${attendance.length}\n• Files & Sheets: ${overview.totalFiles} (${overview.totalRecords} analyzed records, total value ${totalSheetAmount})\n• Live Sales: ${liveSalesAmount} across ${salesOrdersCount} orders | Low-stock alerts: ${lowStockItems.length}${topCat ? `\n• Top category: "${topCat.category}" (${topCat.totalAmount})` : ''}`,
     citations: [
       `branches=${branches.length}`,
       `files=${overview.totalFiles}`,
@@ -898,16 +1298,16 @@ async function queryGemini(question, knowledge) {
     recentAttendance: knowledge.attendance.slice(0, 10),
     products: knowledge.products.slice(0, 20),
     inventory: (knowledge.inventory || []).slice(0, 30),
+    transfers: (knowledge.transfers || []).slice(0, 15),
     orgWorkspaces: knowledge.orgWorkspaces || [],
     uploadedSheets: knowledge.sheets,
-    customers: knowledge.customers,
     analyticsSummary: knowledge.summary,
     screenContext: knowledge.pageContext || null,
     recentChatHistory: knowledge.recentChat.slice(-8).map((m) => ({ role: m.role, content: m.content }))
   };
 
   const systemPrompt = [
-    'You are NORTHACTIVE AI Business Copilot — an intelligent assistant that truly understands this business, its uploaded Excel/CSV sheets, its branches, staff, biometric attendance, products, customers, and previous chat history.',
+    'You are NORTHACTIVE AI Business Copilot — an intelligent assistant that truly understands this business, its uploaded Excel/CSV/PDF sheets, its branches, staff, biometric attendance, products, transfers, and previous chat history.',
     'Answer the user question strictly using the workspace knowledge JSON provided below and the conversation history.',
     'If screenContext is present, explain those on-screen numbers first and, when the user is choosing a plan, recommend exactly one scenario with the reason. Use only numbers that appear in the JSON.',
     'If the user shares new facts about their business, customers, or goals, acknowledge that you learned it.',
@@ -1023,13 +1423,15 @@ export class AiService {
         SELECT "id", "role", "content", "mode", "citations", "created_at" AS "createdAt"
         FROM "public"."ai_chat_messages"
         WHERE "workspace_id" = ${ctx.workspaceId}::uuid
-        ORDER BY "created_at" ASC
+        ORDER BY "created_at" DESC
         LIMIT ${limit}
       `;
-      return rows.map((r) => ({
-        ...r,
-        citations: parseJsonField(r.citations, [])
-      }));
+      return rows
+        .reverse()
+        .map((r) => ({
+          ...r,
+          citations: parseJsonField(r.citations, [])
+        }));
     });
   }
 
@@ -1067,73 +1469,105 @@ export class AiService {
 
   static async gatherBusinessKnowledge(ctx, domain, question = '') {
     const timeRange = parseTimeRange(question);
-    const [summary, timeseries, branches, staff, attendance, files, profile, recentChat, products, inventory, customerRows, periodMetrics] =
-      await Promise.all([
-        AnalyticsService.getSummary(ctx, { domain }),
-        AnalyticsService.getTimeseries(ctx, { domain }),
-        BranchesService.listBranches(ctx).catch(() => []),
-        TeamService.listMembers(ctx).catch(() => []),
-        ConnectService.listAttendance(ctx, { limit: 15 }).catch(() => []),
-        DataVaultService.listFiles(ctx).catch(() => []),
-        this.getBusinessProfile(ctx),
-        this.getChatHistory(ctx, 12),
-        CommerceService.listProducts(ctx).catch(() => []),
-        CommerceService.listInventory(ctx).catch(() => []),
-        runInTenantContext(ctx, async (tx) => {
-          return tx.$queryRaw`
-            SELECT DISTINCT "category" AS "name", "domain"::text AS "domain"
-            FROM "public"."ingested_records"
-            WHERE "workspace_id" = ${ctx.workspaceId}::uuid
-              AND "category" IS NOT NULL
-              AND TRIM("category") <> ''
-            LIMIT 15
-          `.catch(() => []);
-        }),
-        timeRange
-          ? runInTenantContext(ctx, async (tx) => {
-              const startIso = timeRange.start.toISOString();
-              const endIso = timeRange.end.toISOString();
-              const [liveRows, sheetRows, topBrRows] = await Promise.all([
-                tx.$queryRaw`
-                  SELECT COUNT(*)::int AS "orders", COALESCE(SUM("total_amount"), 0)::float8 AS "revenue"
-                  FROM "public"."sales_orders"
-                  WHERE "workspace_id" = ${ctx.workspaceId}::uuid
-                    AND "sold_at" >= ${startIso}::timestamptz
-                    AND "sold_at" < ${endIso}::timestamptz
-                `,
-                tx.$queryRaw`
-                  SELECT COUNT(*)::int AS "records", COALESCE(SUM("metric_amount"), 0)::float8 AS "revenue"
-                  FROM "public"."ingested_records"
-                  WHERE "workspace_id" = ${ctx.workspaceId}::uuid
-                    AND "domain"::text = 'SALES'
-                    AND COALESCE("record_date"::timestamptz, "created_at") >= ${startIso}::timestamptz
-                    AND COALESCE("record_date"::timestamptz, "created_at") < ${endIso}::timestamptz
-                `,
-                tx.$queryRaw`
-                  SELECT b."name" AS "branchName", COALESCE(SUM(so."total_amount"), 0)::float8 AS "amount"
-                  FROM "public"."sales_orders" so
-                  JOIN "public"."branches" b ON b."id" = so."branch_id"
-                  WHERE so."workspace_id" = ${ctx.workspaceId}::uuid
-                    AND so."sold_at" >= ${startIso}::timestamptz
-                    AND so."sold_at" < ${endIso}::timestamptz
-                  GROUP BY b."name"
-                  ORDER BY "amount" DESC
-                  LIMIT 1
-                `
-              ]);
-              return {
-                labelAr: timeRange.labelAr,
-                labelEn: timeRange.labelEn,
-                liveOrders: Number(liveRows[0]?.orders ?? 0),
-                liveRevenue: Number(liveRows[0]?.revenue ?? 0),
-                sheetRecords: Number(sheetRows[0]?.records ?? 0),
-                sheetRevenue: Number(sheetRows[0]?.revenue ?? 0),
-                topBranchName: topBrRows[0]?.branchName ?? null,
-                topBranchAmount: Number(topBrRows[0]?.amount ?? 0)
-              };
-            }).catch(() => null)
-          : Promise.resolve(null)
-      ]);
+    const [
+      summary,
+      timeseries,
+      branches,
+      staff,
+      attendance,
+      files,
+      profile,
+      recentChat,
+      products,
+      inventory,
+      salesOrders,
+      transfers,
+      allCategories,
+      periodMetrics
+    ] = await Promise.all([
+      AnalyticsService.getSummary(ctx, { domain }),
+      AnalyticsService.getTimeseries(ctx, { domain }),
+      BranchesService.listBranches(ctx).catch(() => []),
+      TeamService.listMembers(ctx).catch(() => []),
+      ConnectService.listAttendance(ctx, { limit: 15 }).catch(() => []),
+      DataVaultService.listFiles(ctx).catch(() => []),
+      this.getBusinessProfile(ctx),
+      this.getChatHistory(ctx, 12),
+      CommerceService.listProducts(ctx).catch(() => []),
+      CommerceService.listInventory(ctx).catch(() => []),
+      CommerceService.listSales(ctx).catch(() => []),
+      CommerceService.listTransfers(ctx).catch(() => []),
+      runInTenantContext(ctx, async (tx) => {
+        return tx.$queryRaw`
+          SELECT
+            "category",
+            COUNT(*)::int AS "recordCount",
+            COALESCE(SUM("metric_quantity"), 0)::float8 AS "totalQuantity",
+            COALESCE(SUM("metric_amount"), 0)::float8 AS "totalAmount"
+          FROM "public"."ingested_records"
+          WHERE "workspace_id" = ${ctx.workspaceId}::uuid
+            AND "category" IS NOT NULL
+            AND TRIM("category") <> ''
+          GROUP BY "category"
+          ORDER BY "totalAmount" DESC
+        `.catch(() => []);
+      }),
+      timeRange
+        ? runInTenantContext(ctx, async (tx) => {
+            const startIso = timeRange.start.toISOString();
+            const endIso = timeRange.end.toISOString();
+            const [liveRows, sheetRows, branchSalesRows] = await Promise.all([
+              tx.$queryRaw`
+                SELECT COUNT(*)::int AS "orders", COALESCE(SUM("total_amount"), 0)::float8 AS "revenue"
+                FROM "public"."sales_orders"
+                WHERE "workspace_id" = ${ctx.workspaceId}::uuid
+                  AND "sold_at" >= ${startIso}::timestamptz
+                  AND "sold_at" < ${endIso}::timestamptz
+              `,
+              tx.$queryRaw`
+                SELECT COUNT(*)::int AS "records", COALESCE(SUM("metric_amount"), 0)::float8 AS "revenue"
+                FROM "public"."ingested_records"
+                WHERE "workspace_id" = ${ctx.workspaceId}::uuid
+                  AND "domain"::text = 'SALES'
+                  AND COALESCE("record_date"::timestamptz, "created_at") >= ${startIso}::timestamptz
+                  AND COALESCE("record_date"::timestamptz, "created_at") < ${endIso}::timestamptz
+              `,
+              tx.$queryRaw`
+                SELECT
+                  b."id" AS "branchId",
+                  b."name" AS "branchName",
+                  b."code" AS "branchCode",
+                  COUNT(*)::int AS "orders",
+                  COALESCE(SUM(so."total_amount"), 0)::float8 AS "revenue"
+                FROM "public"."sales_orders" so
+                JOIN "public"."branches" b ON b."id" = so."branch_id"
+                WHERE so."workspace_id" = ${ctx.workspaceId}::uuid
+                  AND so."sold_at" >= ${startIso}::timestamptz
+                  AND so."sold_at" < ${endIso}::timestamptz
+                GROUP BY b."id", b."name", b."code"
+                ORDER BY "revenue" DESC
+              `
+            ]);
+            return {
+              labelAr: timeRange.labelAr,
+              labelEn: timeRange.labelEn,
+              liveOrders: Number(liveRows[0]?.orders ?? 0),
+              liveRevenue: Number(liveRows[0]?.revenue ?? 0),
+              sheetRecords: Number(sheetRows[0]?.records ?? 0),
+              sheetRevenue: Number(sheetRows[0]?.revenue ?? 0),
+              topBranchName: branchSalesRows[0]?.branchName ?? null,
+              topBranchAmount: Number(branchSalesRows[0]?.revenue ?? 0),
+              branchSales: branchSalesRows.map((r) => ({
+                branchId: r.branchId,
+                branchName: r.branchName,
+                branchCode: r.branchCode,
+                orders: Number(r.orders ?? 0),
+                revenue: Number(r.revenue ?? 0)
+              }))
+            };
+          }).catch(() => null)
+        : Promise.resolve(null)
+    ]);
 
     const orgWorkspaces = await runInTenantContext({ ...ctx, workspaceId: null }, async (tx) => {
       const adminRows = await tx.$queryRaw`SELECT "public".is_org_admin() AS is_admin`.catch(() => []);
@@ -1186,7 +1620,10 @@ export class AiService {
       attendance,
       products: (products || []).slice(0, 25),
       inventory: inventory || [],
-      customers: customerRows || [],
+      salesOrders: (salesOrders || []).slice(0, 30),
+      transfers: transfers || [],
+      allCategories: allCategories || [],
+      customers: [],
       orgWorkspaces: orgWorkspaces || [],
       periodMetrics: periodMetrics || null,
       sheets,
@@ -1241,7 +1678,7 @@ export class AiService {
 
     const screenAnswer = () => {
       if (pageContext && isScreenQuestion(question) && !learnedFact) {
-        return explainScreen(question, pageContext);
+        return explainScreen(question, pageContext, knowledge);
       }
       return null;
     };
