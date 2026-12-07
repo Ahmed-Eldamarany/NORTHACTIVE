@@ -426,6 +426,37 @@ describe('AI Assistant API (/api/v1/ai/query)', () => {
     assert.equal(followUpRes.status, 200);
     assert.ok(followUpRes.body.data.answer.includes('Alexandria Port'));
 
+    // 17. General "ايه اخبار المبيعات الشهر ده؟" must NOT be hijacked by previous branch
+    const thisMonthSalesRes = await ask('ايه اخبار المبيعات الشهر ده؟');
+    assert.equal(thisMonthSalesRes.status, 200);
+    assert.ok(thisMonthSalesRes.body.data.answer.includes('هذا الشهر'));
+    assert.equal(thisMonthSalesRes.body.data.answer.includes('تقرير فرع'), false);
+
+    // 18. Expanded time ranges: الاسبوع اللي فات
+    const lastWeekRes = await ask('كام مبيعاتنا في الاسبوع اللي فات؟');
+    assert.equal(lastWeekRes.status, 200);
+    assert.ok(lastWeekRes.body.data.answer.includes('الأسبوع الماضي'));
+
+    // 19. Profit, margin & expenses intent
+    const profitRes = await ask('صافي الربح كام؟');
+    assert.equal(profitRes.status, 200);
+    assert.ok(profitRes.body.data.answer.includes('1,600') || profitRes.body.data.answer.includes('1600'));
+    assert.ok(profitRes.body.data.answer.includes('المصاريف'));
+
+    const expensesRes = await ask('احنا بنكسب ولا بنخسر؟');
+    assert.equal(expensesRes.status, 200);
+    assert.ok(expensesRes.body.data.answer.includes('المصاريف') || expensesRes.body.data.answer.includes('الإيرادات'));
+
+    // 20. Growth advice & branch diagnosis
+    const growthRes = await ask('ازاي ازود المبيعات؟');
+    assert.equal(growthRes.status, 200);
+    assert.ok(growthRes.body.data.answer.includes('Smart Watch') || growthRes.body.data.answer.includes('Dammam Depot'));
+
+    const diagRes = await ask('ليه المبيعات قليلة في الدمام؟');
+    assert.equal(diagRes.status, 200);
+    assert.ok(diagRes.body.data.answer.includes('Dammam Depot'));
+    assert.ok(diagRes.body.data.answer.includes('INACTIVE'));
+
     const ctxRes = await request(app)
       .get('/api/v1/ai/context')
       .set('Authorization', `Bearer ${token}`)
@@ -434,6 +465,6 @@ describe('AI Assistant API (/api/v1/ai/query)', () => {
     assert.equal(ctxRes.status, 200);
     const history = ctxRes.body.data.chatHistory;
     assert.ok(history.length <= 30);
-    assert.equal(history[history.length - 2].content, 'مخزونه إيه؟');
+    assert.equal(history[history.length - 2].content, 'ليه المبيعات قليلة في الدمام؟');
   });
 });
